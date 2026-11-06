@@ -1,5 +1,8 @@
 param location string
 
+@description('Static Web Apps is offered in fewer regions than the other resources.')
+param clientLocation string
+
 @description('Full image name of the API. Leave empty until the first image is in the registry.')
 param apiImage string
 
@@ -99,6 +102,18 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = if (!empty(apiImage)) {
   dependsOn: [acrPull]
 }
 
+resource client 'Microsoft.Web/staticSites@2024-11-01' = {
+  name: 'stapp-pryvit'
+  location: clientLocation
+  sku: {
+    name: 'Free'
+    tier: 'Free'
+  }
+  properties: {}
+}
+
 output registryName string = registry.name
 output registryServer string = registry.properties.loginServer
 output apiHost string = api.?properties.configuration.ingress.fqdn ?? ''
+output clientName string = client.name
+output clientHost string = client.properties.defaultHostname

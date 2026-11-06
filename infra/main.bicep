@@ -11,6 +11,8 @@ param budgetStartDate string = '2026-11-01'
 param alertEmail string
 
 param location string = 'germanywestcentral'
+// West Europe rejected the subscription; the edge serves the files, so the region only holds metadata.
+param clientLocation string = 'eastus2'
 param resourceGroupName string = 'rg-pryvit'
 
 @description('Full image name of the API. Leave empty until the first image is in the registry.')
@@ -26,6 +28,7 @@ module app 'app.bicep' = {
   scope: appGroup
   params: {
     location: location
+    clientLocation: clientLocation
     apiImage: apiImage
   }
 }
@@ -33,6 +36,8 @@ module app 'app.bicep' = {
 output registryName string = app.outputs.registryName
 output registryServer string = app.outputs.registryServer
 output apiHost string = app.outputs.apiHost
+output clientName string = app.outputs.clientName
+output clientHost string = app.outputs.clientHost
 
 resource budget 'Microsoft.Consumption/budgets@2026-06-01' = {
   name: 'pryvit-monthly'
