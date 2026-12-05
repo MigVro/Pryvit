@@ -5,6 +5,8 @@
 
 # dotenv files
 .env
+# Vite bakes these values into the public bundle, so they hold no secrets.
+!client/.env
 
 # User-specific files
 *.rsuser
