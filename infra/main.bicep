@@ -18,7 +18,7 @@ param resourceGroupName string = 'rg-pryvit'
 @description('Full image name of the API. Leave empty until the first image is in the registry.')
 param apiImage string = ''
 
-param githubRepo string = 'MigVro/Pryvit'
+param githubRepo string = 'MigVro@187547748/Pryvit@1447254846'
 
 resource appGroup 'Microsoft.Resources/resourceGroups@2023-07-01' = {
   name: resourceGroupName

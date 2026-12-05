@@ -6,7 +6,7 @@ param clientLocation string
 @description('Full image name of the API. Leave empty until the first image is in the registry.')
 param apiImage string
 
-@description('GitHub repository, as owner/name, whose main branch may deploy the client.')
+@description('GitHub repository whose main branch may deploy the client, as GitHub puts it in the OIDC subject: owner@ownerId/name@repoId.')
 param githubRepo string
 
 var acrPullRoleId = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
