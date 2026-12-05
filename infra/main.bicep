@@ -18,6 +18,8 @@ param resourceGroupName string = 'rg-pryvit'
 @description('Full image name of the API. Leave empty until the first image is in the registry.')
 param apiImage string = ''
 
+param githubRepo string = 'MigVro/Pryvit'
+
 resource appGroup 'Microsoft.Resources/resourceGroups@2023-07-01' = {
   name: resourceGroupName
   location: location
@@ -30,6 +32,7 @@ module app 'app.bicep' = {
     location: location
     clientLocation: clientLocation
     apiImage: apiImage
+    githubRepo: githubRepo
   }
 }
 
@@ -38,6 +41,7 @@ output registryServer string = app.outputs.registryServer
 output apiHost string = app.outputs.apiHost
 output clientName string = app.outputs.clientName
 output clientHost string = app.outputs.clientHost
+output githubClientId string = app.outputs.githubClientId
 
 resource budget 'Microsoft.Consumption/budgets@2026-06-01' = {
   name: 'pryvit-monthly'

@@ -6,7 +6,11 @@ param clientLocation string
 @description('Full image name of the API. Leave empty until the first image is in the registry.')
 param apiImage string
 
+@description('GitHub repository, as owner/name, whose main branch may deploy the client.')
+param githubRepo string
+
 var acrPullRoleId = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
+var contributorRoleId = 'b24988ac-6180-42a0-ab88-20f7382dd24c'
 
 resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' = {
   name: 'pryvit${uniqueString(resourceGroup().id)}'
@@ -112,8 +116,35 @@ resource client 'Microsoft.Web/staticSites@2024-11-01' = {
   properties: {}
 }
 
+resource githubIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: 'id-pryvit-github'
+  location: location
+}
+
+resource githubMain 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = {
+  parent: githubIdentity
+  name: 'github-main'
+  properties: {
+    issuer: 'https://token.actions.githubusercontent.com'
+    subject: 'repo:${githubRepo}:ref:refs/heads/main'
+    audiences: ['api://AzureADTokenExchange']
+  }
+}
+
+// Lets the GitHub workflow read the deployment token.
+resource clientDeployer 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(client.id, githubIdentity.id, contributorRoleId)
+  scope: client
+  properties: {
+    principalId: githubIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', contributorRoleId)
+  }
+}
+
 output registryName string = registry.name
 output registryServer string = registry.properties.loginServer
 output apiHost string = api.?properties.configuration.ingress.fqdn ?? ''
 output clientName string = client.name
 output clientHost string = client.properties.defaultHostname
+output githubClientId string = githubIdentity.properties.clientId
