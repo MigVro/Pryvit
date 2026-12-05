@@ -6,4 +6,7 @@
     <Project Path="src/Pryvit.Infrastructure/Pryvit.Infrastructure.csproj" />
     <Project Path="src/Pryvit.Worker/Pryvit.Worker.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Pryvit.Api.Tests/Pryvit.Api.Tests.csproj" />
+  </Folder>
 </Solution>

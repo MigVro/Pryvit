@@ -20,6 +20,9 @@ jobs:
       - name: Build API
         run: dotnet build Pryvit.slnx
 
+      - name: Test API
+        run: dotnet test Pryvit.slnx --no-build
+
       - uses: actions/setup-node@v5
         with:
           node-version: lts/*

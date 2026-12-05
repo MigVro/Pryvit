@@ -1,21 +1,54 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.Authority = builder.Configuration["Authentication:Authority"];
+        options.Audience = builder.Configuration["Authentication:Audience"];
+        // Keep claim names as Entra sends them (oid, name) instead of the long SOAP-era URIs.
+        options.MapInboundClaims = false;
+    });
+
+// Every endpoint needs a user token for this API unless it opts out with AllowAnonymous.
+// Both policies are set: [Authorize] uses the default one, endpoints without an attribute the fallback.
+// Scope is read per request, not here: configuration added at Build() (like test overrides) isn't there yet.
+var requireUserScope = new AuthorizationPolicyBuilder()
+    .RequireAuthenticatedUser()
+    .RequireAssertion(context => context.User.FindFirst("scp")?.Value.Split(' ')
+        .Contains(builder.Configuration["Authentication:Scope"]) == true)
+    .Build();
+builder.Services.AddAuthorizationBuilder()
+    .SetDefaultPolicy(requireUserScope)
+    .SetFallbackPolicy(requireUserScope);
+
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options =>
+    options.AddDefaultPolicy(policy => policy
+        .WithOrigins(allowedOrigins)
+        .WithHeaders("Authorization", "Content-Type")
+        .AllowAnyMethod()));
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 app.UseHttpsRedirection();
 
+app.UseCors();
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health").AllowAnonymous();
 
 app.Run();
