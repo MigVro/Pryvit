@@ -3,6 +3,9 @@ param location string
 @description('Static Web Apps is offered in fewer regions than the other resources.')
 param clientLocation string
 
+@description('Region of the SQL server and database; not every region accepts new SQL servers.')
+param sqlLocation string
+
 @description('Full image name of the API. Leave empty until the first image is in the registry.')
 param apiImage string
 
@@ -72,8 +75,9 @@ resource environment 'Microsoft.App/managedEnvironments@2025-01-01' = {
 
 // Entra-only: no SQL logins or passwords; the API connects as its managed identity.
 resource sqlServer 'Microsoft.Sql/servers@2025-01-01' = {
-  name: 'sql-pryvit-${uniqueString(resourceGroup().id)}'
-  location: location
+  // The region is in the name: a failed create in another region keeps the old name reserved.
+  name: 'sql-pryvit-${uniqueString(resourceGroup().id, sqlLocation)}'
+  location: sqlLocation
   properties: {
     minimalTlsVersion: '1.2'
     administrators: {
@@ -101,7 +105,7 @@ resource allowAzure 'Microsoft.Sql/servers/firewallRules@2025-01-01' = {
 resource database 'Microsoft.Sql/servers/databases@2025-01-01' = {
   parent: sqlServer
   name: databaseName
-  location: location
+  location: sqlLocation
   sku: {
     name: 'GP_S_Gen5_2'
     tier: 'GeneralPurpose'

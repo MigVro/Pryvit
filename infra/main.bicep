@@ -13,6 +13,8 @@ param alertEmail string
 param location string = 'germanywestcentral'
 // West Europe rejected the subscription; the edge serves the files, so the region only holds metadata.
 param clientLocation string = 'eastus2'
+// Germany West Central refused new SQL servers (RegionDoesNotAllowProvisioning).
+param sqlLocation string = 'swedencentral'
 param resourceGroupName string = 'rg-pryvit'
 
 @description('Full image name of the API. Leave empty until the first image is in the registry.')
@@ -37,6 +39,7 @@ module app 'app.bicep' = {
   params: {
     location: location
     clientLocation: clientLocation
+    sqlLocation: sqlLocation
     apiImage: apiImage
     githubRepo: githubRepo
     sqlAdminObjectId: sqlAdminObjectId
