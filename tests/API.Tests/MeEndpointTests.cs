@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 
-namespace Pryvit.Api.Tests;
+namespace API.Tests;
 
 [Collection(ApiCollection.Name)]
 public class MeEndpointTests(ApiFactory factory)

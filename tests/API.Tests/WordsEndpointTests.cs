@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
-using Pryvit.Domain;
-using static Pryvit.Api.Controllers.WordsController;
+using Domain;
+using static API.Controllers.WordsController;
 
-namespace Pryvit.Api.Tests;
+namespace API.Tests;
 
 [Collection(ApiCollection.Name)]
 public class WordsEndpointTests(ApiFactory factory)

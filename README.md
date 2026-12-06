@@ -4,7 +4,7 @@ Learn Ukrainian with flashcards: add a word, and a background worker fetches its
 
 ## Run locally
 
-    dotnet run --project src/Pryvit.Api
+    dotnet run --project src/API
     cd client && npm install && npm run dev
 
 The API health check is at `http://localhost:5123/health`.

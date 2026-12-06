@@ -1,9 +1,9 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Pryvit.Application;
-using Pryvit.Domain;
+using Application;
+using Domain;
 
-namespace Pryvit.Infrastructure;
+namespace Infrastructure;
 
 public class WordRepository(PryvitDbContext db) : IWordRepository
 {

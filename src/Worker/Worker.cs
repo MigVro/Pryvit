@@ -1,4 +1,4 @@
-namespace Pryvit.Worker;
+namespace Worker;
 
 public class Worker(ILogger<Worker> logger) : BackgroundService
 {

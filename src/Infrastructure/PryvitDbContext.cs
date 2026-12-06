@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using Pryvit.Domain;
+using Domain;
 
-namespace Pryvit.Infrastructure;
+namespace Infrastructure;
 
 public class PryvitDbContext(DbContextOptions<PryvitDbContext> options) : DbContext(options)
 {

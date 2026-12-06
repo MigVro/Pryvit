@@ -11,9 +11,9 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
-using Pryvit.Infrastructure;
+using Infrastructure;
 
-namespace Pryvit.Api.Tests;
+namespace API.Tests;
 
 // One factory for all test classes: they share the test database, so they must not reset it in parallel.
 [CollectionDefinition(Name)]

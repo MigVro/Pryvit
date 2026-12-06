@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
-using Pryvit.Application;
-using Pryvit.Infrastructure;
+using Application;
+using Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 

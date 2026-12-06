@@ -1,12 +1,12 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/Pryvit.Api/Pryvit.Api.csproj" />
-    <Project Path="src/Pryvit.Application/Pryvit.Application.csproj" />
-    <Project Path="src/Pryvit.Domain/Pryvit.Domain.csproj" />
-    <Project Path="src/Pryvit.Infrastructure/Pryvit.Infrastructure.csproj" />
-    <Project Path="src/Pryvit.Worker/Pryvit.Worker.csproj" />
+    <Project Path="src/API/API.csproj" />
+    <Project Path="src/Application/Application.csproj" />
+    <Project Path="src/Domain/Domain.csproj" />
+    <Project Path="src/Infrastructure/Infrastructure.csproj" />
+    <Project Path="src/Worker/Worker.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/Pryvit.Api.Tests/Pryvit.Api.Tests.csproj" />
+    <Project Path="tests/API.Tests/API.Tests.csproj" />
   </Folder>
 </Solution>

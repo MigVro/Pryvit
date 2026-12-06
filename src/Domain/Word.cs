@@ -1,4 +1,4 @@
-namespace Pryvit.Domain;
+namespace Domain;
 
 public class Word
 {

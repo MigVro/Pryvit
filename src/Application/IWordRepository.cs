@@ -1,6 +1,6 @@
-using Pryvit.Domain;
+using Domain;
 
-namespace Pryvit.Application;
+namespace Application;
 
 public interface IWordRepository
 {

@@ -1,9 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
-using Pryvit.Application;
-using Pryvit.Domain;
+using Application;
+using Domain;
 
-namespace Pryvit.Api.Controllers;
+namespace API.Controllers;
 
 [ApiController]
 [Route("words")]

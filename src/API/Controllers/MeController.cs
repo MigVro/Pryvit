@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
-namespace Pryvit.Api.Controllers;
+namespace API.Controllers;
 
 // No [Authorize] needed: the fallback policy in Program.cs protects it.
 [ApiController]
