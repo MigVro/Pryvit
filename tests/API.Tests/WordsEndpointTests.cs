@@ -18,7 +18,8 @@ public class WordsEndpointTests(ApiFactory factory)
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var words = await client.GetFromJsonAsync<List<WordResponse>>("/words");
-        Assert.Equal(["пес", "кіт"], words!.Select(w => w.Ukrainian));
+        Assert.NotNull(words);
+        Assert.Equal(["пес", "кіт"], words.Select(w => w.Ukrainian));
         Assert.Equal([null, "cat"], words.Select(w => w.Translation));
     }
 
