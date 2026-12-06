@@ -8,4 +8,9 @@ public interface IWordRepository
 
     /// <returns>False when the owner already has this word.</returns>
     Task<bool> AddAsync(Word word, CancellationToken cancellationToken);
+
+    Task<Word?> GetAsync(int id, CancellationToken cancellationToken);
+
+    /// <summary>Sets the translation only if the word still has none, so a translation the user entered meanwhile wins.</summary>
+    Task SetTranslationAsync(int id, string translation, CancellationToken cancellationToken);
 }

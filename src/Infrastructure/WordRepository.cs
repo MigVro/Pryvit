@@ -32,4 +32,12 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
             return false;
         }
     }
+
+    public async Task<Word?> GetAsync(int id, CancellationToken cancellationToken) =>
+        await db.Words.AsNoTracking().FirstOrDefaultAsync(w => w.Id == id, cancellationToken);
+
+    public async Task SetTranslationAsync(int id, string translation, CancellationToken cancellationToken) =>
+        await db.Words
+            .Where(w => w.Id == id && w.Translation == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(w => w.Translation, translation), cancellationToken);
 }

@@ -8,6 +8,7 @@ public class StorageWordQueue(QueueServiceClient queues) : IWordQueue
 {
     // Shared with the worker; Bicep creates the queue under the same name.
     public const string QueueName = "words";
+    public const string PoisonQueueName = "words-poison";
 
     private readonly QueueClient _queue = queues.GetQueueClient(QueueName);
 
