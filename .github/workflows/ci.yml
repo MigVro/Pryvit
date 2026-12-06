@@ -10,6 +10,20 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    services:
+      # Throwaway SQL Server that only lives during this job, so its password can be in plain sight.
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: Pryvit-CI-only-1
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Pryvit-CI-only-1 -Q 'SELECT 1'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v5
 
@@ -22,6 +36,8 @@ jobs:
 
       - name: Test API
         run: dotnet test Pryvit.slnx --no-build
+        env:
+          ConnectionStrings__Pryvit: Server=localhost,1433;Database=Pryvit;User Id=sa;Password=Pryvit-CI-only-1;TrustServerCertificate=True
 
       - uses: actions/setup-node@v5
         with:
