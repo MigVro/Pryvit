@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Azure;
 using Application;
 using Infrastructure;
 
@@ -14,6 +15,9 @@ builder.Services.AddHealthChecks();
 builder.Services.AddDbContext<PryvitDbContext>((services, options) =>
     options.UseSqlServer(services.GetRequiredService<IConfiguration>().GetConnectionString("Pryvit")));
 builder.Services.AddScoped<IWordRepository, WordRepository>();
+// Storage: connectionString locally (Azurite); in Azure serviceUri + credential/clientId for the managed identity.
+builder.Services.AddAzureClients(clients => clients.AddQueueServiceClient(builder.Configuration.GetSection("Storage")));
+builder.Services.AddSingleton<IWordQueue, StorageWordQueue>();
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

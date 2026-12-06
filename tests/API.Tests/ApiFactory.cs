@@ -11,6 +11,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
+using Application;
 using Infrastructure;
 
 namespace API.Tests;
@@ -43,6 +44,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             ["ConnectionStrings:Pryvit"] = TestConnectionString(),
         }));
         builder.ConfigureServices(services =>
+        {
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
             {
                 var configuration = new OpenIdConnectConfiguration { Issuer = Issuer };
@@ -50,8 +52,12 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 var manager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
                 options.ConfigurationManager = manager;
                 options.TokenValidationParameters.ConfigurationManager = manager;
-            }));
+            });
+            services.AddSingleton<IWordQueue>(Queue);
+        });
     }
+
+    public FakeWordQueue Queue { get; } = new();
 
     public async Task InitializeAsync()
     {

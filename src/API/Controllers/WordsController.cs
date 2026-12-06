@@ -7,7 +7,8 @@ namespace API.Controllers;
 
 [ApiController]
 [Route("words")]
-public class WordsController(IWordRepository words, TimeProvider clock, ILogger<WordsController> logger) : ControllerBase
+public class WordsController(
+    IWordRepository words, IWordQueue queue, TimeProvider clock, ILogger<WordsController> logger) : ControllerBase
 {
     public record AddWordRequest(
         [Required, MaxLength(Word.MaxTextLength)] string Ukrainian,
@@ -34,6 +35,16 @@ public class WordsController(IWordRepository words, TimeProvider clock, ILogger<
         {
             logger.LogInformation("Word {Ukrainian} already exists for owner {OwnerId}", word.Ukrainian, word.OwnerId);
             return Conflict();
+        }
+
+        // The word is saved either way; if the queue fails it just stays without translation and audio.
+        try
+        {
+            await queue.EnqueueAsync(word.Id, cancellationToken);
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Queueing word {WordId} for processing failed", word.Id);
         }
 
         return StatusCode(StatusCodes.Status201Created, ToResponse(word));

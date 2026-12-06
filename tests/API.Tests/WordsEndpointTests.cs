@@ -44,6 +44,37 @@ public class WordsEndpointTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Add_QueuesTheWordOnce()
+    {
+        var client = ClientForNewUser();
+
+        var response = await client.PostAsJsonAsync("/words", new AddWordRequest("сон", null));
+        await client.PostAsJsonAsync("/words", new AddWordRequest("сон", null));
+
+        var word = await response.Content.ReadFromJsonAsync<WordResponse>();
+        Assert.Single(factory.Queue.Enqueued, id => id == word!.Id);
+    }
+
+    [Fact]
+    public async Task Add_WhenQueueFails_StillSavesTheWord()
+    {
+        var client = ClientForNewUser();
+        factory.Queue.Fail = true;
+        try
+        {
+            var response = await client.PostAsJsonAsync("/words", new AddWordRequest("ліс", null));
+
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            var words = await client.GetFromJsonAsync<List<WordResponse>>("/words");
+            Assert.Equal(["ліс"], words!.Select(w => w.Ukrainian));
+        }
+        finally
+        {
+            factory.Queue.Fail = false;
+        }
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
