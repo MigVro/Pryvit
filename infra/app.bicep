@@ -9,6 +9,9 @@ param sqlLocation string
 @description('Full image name of the API. Leave empty until the first image is in the registry.')
 param apiImage string
 
+@description('Full image name of the worker. Leave empty until its SQL user exists.')
+param workerImage string
+
 @description('GitHub repository whose main branch may deploy the client, as GitHub puts it in the OIDC subject: owner@ownerId/name@repoId.')
 param githubRepo string
 
@@ -23,6 +26,10 @@ var acrPullRoleId = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
 var contributorRoleId = 'b24988ac-6180-42a0-ab88-20f7382dd24c'
 var queueSenderRoleId = 'c6a89b2d-59bc-44d0-9896-0f6e12d7b80a'
 var blobReaderRoleId = '2a2b9908-6ea1-4ae2-8e65-a410df84e7d1'
+var queueContributorRoleId = '974c5e8b-45b9-4653-ba55-5f855dd0fb88'
+var blobContributorRoleId = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
+var cognitiveUserRoleId = 'a97b65f3-24c7-4388-baec-2e87135dc908'
+var speechUserRoleId = 'f2dc8367-1007-4938-bd23-fe263f013447'
 
 resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' = {
   name: 'pryvit${uniqueString(resourceGroup().id)}'
@@ -135,6 +142,62 @@ resource apiBlobReader 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
     principalId: apiIdentity.properties.principalId
     principalType: 'ServicePrincipal'
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', blobReaderRoleId)
+  }
+}
+
+resource workerIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: 'id-pryvit-worker'
+  location: location
+}
+
+resource workerAcrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(registry.id, workerIdentity.id, acrPullRoleId)
+  scope: registry
+  properties: {
+    principalId: workerIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', acrPullRoleId)
+  }
+}
+
+// Contributor, not Message Processor: the worker also sends to words-poison and creates the queues if missing.
+resource workerQueues 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(storage.id, workerIdentity.id, queueContributorRoleId)
+  scope: storage
+  properties: {
+    principalId: workerIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', queueContributorRoleId)
+  }
+}
+
+resource workerBlobs 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(storage.id, workerIdentity.id, blobContributorRoleId)
+  scope: storage
+  properties: {
+    principalId: workerIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', blobContributorRoleId)
+  }
+}
+
+resource workerTranslator 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(translator.id, workerIdentity.id, cognitiveUserRoleId)
+  scope: translator
+  properties: {
+    principalId: workerIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', cognitiveUserRoleId)
+  }
+}
+
+resource workerSpeech 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(speech.id, workerIdentity.id, speechUserRoleId)
+  scope: speech
+  properties: {
+    principalId: workerIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', speechUserRoleId)
   }
 }
 
@@ -272,6 +335,90 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = if (!empty(apiImage)) {
   dependsOn: [acrPull]
 }
 
+// No ingress: it only reads the queue. KEDA starts a replica when words has messages and stops it when idle.
+resource worker 'Microsoft.App/containerApps@2025-01-01' = if (!empty(workerImage)) {
+  name: 'ca-pryvit-worker'
+  location: location
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: {
+      '${workerIdentity.id}': {}
+    }
+  }
+  properties: {
+    environmentId: environment.id
+    configuration: {
+      registries: [
+        {
+          server: registry.properties.loginServer
+          identity: workerIdentity.id
+        }
+      ]
+    }
+    template: {
+      containers: [
+        {
+          name: 'worker'
+          image: workerImage
+          env: [
+            {
+              name: 'ConnectionStrings__Pryvit'
+              value: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${databaseName};Authentication=Active Directory Managed Identity;User Id=${workerIdentity.properties.clientId};Encrypt=True'
+            }
+            {
+              name: 'AZURE_CLIENT_ID'
+              value: workerIdentity.properties.clientId
+            }
+            {
+              name: 'Storage__Queues__serviceUri'
+              value: storage.properties.primaryEndpoints.queue
+            }
+            {
+              name: 'Storage__Blobs__serviceUri'
+              value: storage.properties.primaryEndpoints.blob
+            }
+            {
+              name: 'Translator__Endpoint'
+              value: translator.properties.endpoints.TextTranslation
+            }
+            {
+              name: 'Speech__Region'
+              value: speech.location
+            }
+            {
+              name: 'Speech__ResourceId'
+              value: speech.id
+            }
+          ]
+          resources: {
+            cpu: json('0.25')
+            memory: '0.5Gi'
+          }
+        }
+      ]
+      scale: {
+        minReplicas: 0
+        maxReplicas: 1
+        rules: [
+          {
+            name: 'words-queue'
+            custom: {
+              type: 'azure-queue'
+              metadata: {
+                accountName: storage.name
+                queueName: 'words'
+                queueLength: '1'
+              }
+              identity: workerIdentity.id
+            }
+          }
+        ]
+      }
+    }
+  }
+  dependsOn: [workerAcrPull, workerQueues]
+}
+
 resource client 'Microsoft.Web/staticSites@2024-11-01' = {
   name: 'stapp-pryvit'
   location: clientLocation
@@ -308,7 +455,7 @@ resource clientDeployer 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-// Stops the API when the budget's actual-cost alert fires; restart by hand with the containerApps/start action.
+// Stops the API and the worker when the budget's actual-cost alert fires; restart by hand with the containerApps/start action.
 resource budgetStopper 'Microsoft.Logic/workflows@2019-05-01' = {
   name: 'logic-pryvit-budget-stop'
   location: location
@@ -338,6 +485,18 @@ resource budgetStopper 'Microsoft.Logic/workflows@2019-05-01' = {
             }
           }
         }
+        stopWorker: {
+          type: 'Http'
+          runAfter: {}
+          inputs: {
+            method: 'POST'
+            uri: '${az.environment().resourceManager}${substring(resourceId('Microsoft.App/containerApps', 'ca-pryvit-worker'), 1)}/stop?api-version=2025-01-01'
+            authentication: {
+              type: 'ManagedServiceIdentity'
+              audience: az.environment().resourceManager
+            }
+          }
+        }
       }
     }
   }
@@ -346,6 +505,16 @@ resource budgetStopper 'Microsoft.Logic/workflows@2019-05-01' = {
 resource budgetStopperOnApi 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!empty(apiImage)) {
   name: guid(resourceId('Microsoft.App/containerApps', 'ca-pryvit-api'), budgetStopper.id, contributorRoleId)
   scope: api
+  properties: {
+    principalId: budgetStopper.identity.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', contributorRoleId)
+  }
+}
+
+resource budgetStopperOnWorker 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!empty(workerImage)) {
+  name: guid(resourceId('Microsoft.App/containerApps', 'ca-pryvit-worker'), budgetStopper.id, contributorRoleId)
+  scope: worker
   properties: {
     principalId: budgetStopper.identity.principalId
     principalType: 'ServicePrincipal'
