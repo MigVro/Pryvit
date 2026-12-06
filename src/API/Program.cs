@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
 using Application;
 using Infrastructure;
@@ -11,10 +10,7 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
-// The (services, options) overload reads the connection string when the context is first created, so test overrides apply.
-builder.Services.AddDbContext<PryvitDbContext>((services, options) =>
-    options.UseSqlServer(services.GetRequiredService<IConfiguration>().GetConnectionString("Pryvit")));
-builder.Services.AddScoped<IWordRepository, WordRepository>();
+builder.Services.AddWordStore();
 // Storage: connectionString locally (Azurite); in Azure serviceUri + credential/clientId for the managed identity.
 builder.Services.AddAzureClients(clients => clients.AddQueueServiceClient(builder.Configuration.GetSection("Storage")));
 builder.Services.AddSingleton<IWordQueue, StorageWordQueue>();

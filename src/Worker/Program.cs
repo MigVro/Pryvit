@@ -1,14 +1,11 @@
 using Azure.AI.Translation.Text;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
 using Application;
 using Infrastructure;
 
 var builder = Host.CreateApplicationBuilder(args);
 
-builder.Services.AddDbContext<PryvitDbContext>((services, options) =>
-    options.UseSqlServer(services.GetRequiredService<IConfiguration>().GetConnectionString("Pryvit")));
-builder.Services.AddScoped<IWordRepository, WordRepository>();
+builder.Services.AddWordStore();
 builder.Services.AddScoped<ITranslator, AzureTranslator>();
 builder.Services.AddScoped<WordProcessor>();
 

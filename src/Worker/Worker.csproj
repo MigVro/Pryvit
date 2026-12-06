@@ -4,7 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <UserSecretsId>dotnet-Pryvit.Worker-54ace20d-ceb7-45a1-a43b-55a30436351d</UserSecretsId>
+    <!-- Shared with the API: both need the same ConnectionStrings:Pryvit. -->
+    <UserSecretsId>99320db2-0275-4cde-b710-4771ad24b8d0</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
