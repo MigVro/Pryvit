@@ -54,10 +54,13 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 options.TokenValidationParameters.ConfigurationManager = manager;
             });
             services.AddSingleton<IWordQueue>(Queue);
+            services.AddSingleton<IAudioStore>(Audio);
         });
     }
 
     public FakeWordQueue Queue { get; } = new();
+
+    public FakeAudioStore Audio { get; } = new();
 
     public async Task InitializeAsync()
     {

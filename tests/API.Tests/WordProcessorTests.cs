@@ -31,6 +31,18 @@ public class WordProcessorTests(ApiFactory factory)
         Assert.Equal("doggo", (await GetAsync(word.Id))?.Translation);
     }
 
+    [Fact]
+    public async Task NewWord_GetsAudioStoredAndLinked()
+    {
+        var word = await AddWordAsync("сир", translation: "cheese");
+
+        await ProcessAsync(word.Id, "cheese");
+
+        var blobName = (await GetAsync(word.Id))?.AudioBlobName;
+        Assert.Equal($"{word.Id}.mp3", blobName);
+        Assert.Equal(FakeSpeech.Audio, factory.Audio.Blobs[blobName!]);
+    }
+
     private async Task<Word> AddWordAsync(string ukrainian, string? translation)
     {
         using var scope = factory.Services.CreateScope();
@@ -44,7 +56,8 @@ public class WordProcessorTests(ApiFactory factory)
         using var scope = factory.Services.CreateScope();
         var translator = new FakeTranslator(translation);
         var processor = new WordProcessor(
-            scope.ServiceProvider.GetRequiredService<IWordRepository>(), translator, NullLogger<WordProcessor>.Instance);
+            scope.ServiceProvider.GetRequiredService<IWordRepository>(), translator, new FakeSpeech(), factory.Audio,
+            NullLogger<WordProcessor>.Instance);
         await processor.ProcessAsync(wordId, CancellationToken.None);
         return translator;
     }
@@ -64,5 +77,12 @@ public class WordProcessorTests(ApiFactory factory)
             Translated.Add(ukrainian);
             return Task.FromResult(translation);
         }
+    }
+
+    private class FakeSpeech : ISpeech
+    {
+        public static readonly byte[] Audio = [1, 2, 3];
+
+        public Task<byte[]> SynthesizeAsync(string ukrainian, CancellationToken cancellationToken) => Task.FromResult(Audio);
     }
 }

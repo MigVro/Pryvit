@@ -9,4 +9,5 @@ public class Word
     public required string Ukrainian { get; set; }
     public string? Translation { get; set; }
     public DateTime CreatedAt { get; set; }
+    public string? AudioBlobName { get; set; }
 }

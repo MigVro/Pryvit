@@ -40,4 +40,9 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
         await db.Words
             .Where(w => w.Id == id && w.Translation == null)
             .ExecuteUpdateAsync(s => s.SetProperty(w => w.Translation, translation), cancellationToken);
+
+    public async Task SetAudioAsync(int id, string audioBlobName, CancellationToken cancellationToken) =>
+        await db.Words
+            .Where(w => w.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(w => w.AudioBlobName, audioBlobName), cancellationToken);
 }

@@ -3,8 +3,9 @@ using Domain;
 
 namespace Application;
 
-/// <summary>Fills in what a new word is missing. Safe to run twice for the same word.</summary>
-public class WordProcessor(IWordRepository words, ITranslator translator, ILogger<WordProcessor> logger)
+/// <summary>Fills in what a new word is missing: translation and audio. Safe to run twice for the same word.</summary>
+public class WordProcessor(
+    IWordRepository words, ITranslator translator, ISpeech speech, IAudioStore audio, ILogger<WordProcessor> logger)
 {
     public async Task ProcessAsync(int wordId, CancellationToken cancellationToken)
     {
@@ -23,11 +24,20 @@ public class WordProcessor(IWordRepository words, ITranslator translator, ILogge
             {
                 logger.LogWarning("Translation of word {WordId} is empty or too long ({Length} chars); skipped",
                     wordId, translation.Length);
-                return;
             }
+            else
+            {
+                await words.SetTranslationAsync(wordId, translation, cancellationToken);
+                logger.LogInformation("Translated word {WordId}", wordId);
+            }
+        }
 
-            await words.SetTranslationAsync(wordId, translation, cancellationToken);
-            logger.LogInformation("Translated word {WordId}", wordId);
+        if (word.AudioBlobName is null)
+        {
+            var blobName = $"{wordId}.mp3";
+            await audio.SaveAsync(blobName, await speech.SynthesizeAsync(word.Ukrainian, cancellationToken), cancellationToken);
+            await words.SetAudioAsync(wordId, blobName, cancellationToken);
+            logger.LogInformation("Generated audio for word {WordId}", wordId);
         }
     }
 }

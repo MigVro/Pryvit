@@ -13,4 +13,6 @@ public interface IWordRepository
 
     /// <summary>Sets the translation only if the word still has none, so a translation the user entered meanwhile wins.</summary>
     Task SetTranslationAsync(int id, string translation, CancellationToken cancellationToken);
+
+    Task SetAudioAsync(int id, string audioBlobName, CancellationToken cancellationToken);
 }

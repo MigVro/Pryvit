@@ -11,9 +11,14 @@ builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
 builder.Services.AddWordStore();
-// Storage: connectionString locally (Azurite); in Azure serviceUri + credential/clientId for the managed identity.
-builder.Services.AddAzureClients(clients => clients.AddQueueServiceClient(builder.Configuration.GetSection("Storage")));
+// Storage: connectionString locally (Azurite); in Azure serviceUri, with DefaultAzureCredential using AZURE_CLIENT_ID.
+builder.Services.AddAzureClients(clients =>
+{
+    clients.AddQueueServiceClient(builder.Configuration.GetSection("Storage:Queues"));
+    clients.AddBlobServiceClient(builder.Configuration.GetSection("Storage:Blobs"));
+});
 builder.Services.AddSingleton<IWordQueue, StorageWordQueue>();
+builder.Services.AddSingleton<IAudioStore, BlobAudioStore>();
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

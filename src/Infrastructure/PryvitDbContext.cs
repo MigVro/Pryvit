@@ -13,6 +13,7 @@ public class PryvitDbContext(DbContextOptions<PryvitDbContext> options) : DbCont
         {
             word.Property(w => w.Ukrainian).HasMaxLength(Word.MaxTextLength);
             word.Property(w => w.Translation).HasMaxLength(Word.MaxTextLength);
+            word.Property(w => w.AudioBlobName).HasMaxLength(100);
             word.HasIndex(w => new { w.OwnerId, w.Ukrainian }).IsUnique();
         });
     }

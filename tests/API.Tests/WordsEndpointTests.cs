@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Application;
 using Domain;
 using static API.Controllers.WordsController;
 
@@ -94,6 +96,41 @@ public class WordsEndpointTests(ApiFactory factory)
         var response = await ClientForNewUser().PostAsJsonAsync("/words", new AddWordRequest("кіт", tooLong));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Audio_IsServedToTheOwnerOnly()
+    {
+        var owner = ClientForNewUser();
+        var word = await (await owner.PostAsJsonAsync("/words", new AddWordRequest("мед", null)))
+            .Content.ReadFromJsonAsync<WordResponse>();
+        factory.Audio.Blobs[$"{word!.Id}.mp3"] = [4, 5, 6];
+        using (var scope = factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IWordRepository>()
+                .SetAudioAsync(word.Id, $"{word.Id}.mp3", CancellationToken.None);
+        }
+
+        var response = await owner.GetAsync($"/words/{word.Id}/audio");
+        var otherUser = await ClientForNewUser().GetAsync($"/words/{word.Id}/audio");
+
+        Assert.Equal("audio/mpeg", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal([4, 5, 6], await response.Content.ReadAsByteArrayAsync());
+        Assert.Equal(HttpStatusCode.NotFound, otherUser.StatusCode);
+        Assert.True((await owner.GetFromJsonAsync<List<WordResponse>>("/words"))!.Single().HasAudio);
+    }
+
+    [Fact]
+    public async Task Audio_NotGeneratedYet_Returns404()
+    {
+        var client = ClientForNewUser();
+        var word = await (await client.PostAsJsonAsync("/words", new AddWordRequest("чай", null)))
+            .Content.ReadFromJsonAsync<WordResponse>();
+
+        var response = await client.GetAsync($"/words/{word!.Id}/audio");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.False(word.HasAudio);
     }
 
     private HttpClient ClientForNewUser() => factory.CreateClient(ApiFactory.CreateToken(Guid.NewGuid()));
