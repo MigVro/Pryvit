@@ -20,6 +20,12 @@ param apiImage string = ''
 
 param githubRepo string = 'MigVro@187547748/Pryvit@1447254846'
 
+// Passed at deploy time, like alertEmail: the UPN contains a personal address.
+@description('Object ID of the Entra user who administers the SQL server.')
+param sqlAdminObjectId string
+@description('Display name of that admin, usually the UPN.')
+param sqlAdminLogin string
+
 resource appGroup 'Microsoft.Resources/resourceGroups@2023-07-01' = {
   name: resourceGroupName
   location: location
@@ -33,12 +39,15 @@ module app 'app.bicep' = {
     clientLocation: clientLocation
     apiImage: apiImage
     githubRepo: githubRepo
+    sqlAdminObjectId: sqlAdminObjectId
+    sqlAdminLogin: sqlAdminLogin
   }
 }
 
 output registryName string = app.outputs.registryName
 output registryServer string = app.outputs.registryServer
 output apiHost string = app.outputs.apiHost
+output sqlServerHost string = app.outputs.sqlServerHost
 output clientName string = app.outputs.clientName
 output clientHost string = app.outputs.clientHost
 output githubClientId string = app.outputs.githubClientId
