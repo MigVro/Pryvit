@@ -21,6 +21,8 @@ param sqlAdminLogin string
 var databaseName = 'pryvit'
 var acrPullRoleId = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
 var contributorRoleId = 'b24988ac-6180-42a0-ab88-20f7382dd24c'
+var queueSenderRoleId = 'c6a89b2d-59bc-44d0-9896-0f6e12d7b80a'
+var blobReaderRoleId = '2a2b9908-6ea1-4ae2-8e65-a410df84e7d1'
 
 resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' = {
   name: 'pryvit${uniqueString(resourceGroup().id)}'
@@ -45,6 +47,94 @@ resource acrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
     principalId: apiIdentity.properties.principalId
     principalType: 'ServicePrincipal'
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', acrPullRoleId)
+  }
+}
+
+// Entra-only: shared keys are off, so the apps and the KEDA scaler use their managed identities.
+resource storage 'Microsoft.Storage/storageAccounts@2025-01-01' = {
+  name: 'stpryvit${uniqueString(resourceGroup().id)}'
+  location: location
+  kind: 'StorageV2'
+  sku: {
+    name: 'Standard_LRS'
+  }
+  properties: {
+    allowSharedKeyAccess: false
+    allowBlobPublicAccess: false
+    minimumTlsVersion: 'TLS1_2'
+    supportsHttpsTrafficOnly: true
+  }
+}
+
+resource queueService 'Microsoft.Storage/storageAccounts/queueServices@2025-01-01' = {
+  parent: storage
+  name: 'default'
+}
+
+resource wordsQueue 'Microsoft.Storage/storageAccounts/queueServices/queues@2025-01-01' = {
+  parent: queueService
+  name: 'words'
+}
+
+resource poisonQueue 'Microsoft.Storage/storageAccounts/queueServices/queues@2025-01-01' = {
+  parent: queueService
+  name: 'words-poison'
+}
+
+resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2025-01-01' = {
+  parent: storage
+  name: 'default'
+}
+
+resource audioContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2025-01-01' = {
+  parent: blobService
+  name: 'audio'
+}
+
+// Free tiers; keys disabled, Entra needs the custom subdomain endpoint.
+resource translator 'Microsoft.CognitiveServices/accounts@2025-06-01' = {
+  name: 'pryvit-translator-${uniqueString(resourceGroup().id)}'
+  location: location
+  kind: 'TextTranslation'
+  sku: {
+    name: 'F0'
+  }
+  properties: {
+    customSubDomainName: 'pryvit-translator-${uniqueString(resourceGroup().id)}'
+    disableLocalAuth: true
+  }
+}
+
+resource speech 'Microsoft.CognitiveServices/accounts@2025-06-01' = {
+  name: 'pryvit-speech-${uniqueString(resourceGroup().id)}'
+  location: location
+  kind: 'SpeechServices'
+  sku: {
+    name: 'F0'
+  }
+  properties: {
+    customSubDomainName: 'pryvit-speech-${uniqueString(resourceGroup().id)}'
+    disableLocalAuth: true
+  }
+}
+
+resource apiQueueSender 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(storage.id, apiIdentity.id, queueSenderRoleId)
+  scope: storage
+  properties: {
+    principalId: apiIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', queueSenderRoleId)
+  }
+}
+
+resource apiBlobReader 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(storage.id, apiIdentity.id, blobReaderRoleId)
+  scope: storage
+  properties: {
+    principalId: apiIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', blobReaderRoleId)
   }
 }
 
@@ -152,6 +242,19 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = if (!empty(apiImage)) {
             {
               name: 'ConnectionStrings__Pryvit'
               value: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${databaseName};Authentication=Active Directory Managed Identity;User Id=${apiIdentity.properties.clientId};Encrypt=True'
+            }
+            // DefaultAzureCredential picks the managed identity named here.
+            {
+              name: 'AZURE_CLIENT_ID'
+              value: apiIdentity.properties.clientId
+            }
+            {
+              name: 'Storage__Queues__serviceUri'
+              value: storage.properties.primaryEndpoints.queue
+            }
+            {
+              name: 'Storage__Blobs__serviceUri'
+              value: storage.properties.primaryEndpoints.blob
             }
           ]
           resources: {
