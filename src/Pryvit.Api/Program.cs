@@ -1,11 +1,17 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
+using Pryvit.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
+
+// The (services, options) overload reads the connection string when the context is first created, so test overrides apply.
+builder.Services.AddDbContext<PryvitDbContext>((services, options) =>
+    options.UseSqlServer(services.GetRequiredService<IConfiguration>().GetConnectionString("Pryvit")));
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
