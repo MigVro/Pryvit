@@ -1,36 +1,94 @@
-import { useState } from 'react'
-import { Alert, Button, Code, Container, Group, Stack, Text, Title } from '@mantine/core'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Alert, Button, Code, Container, Group, Stack, Table, Text, TextInput, Title } from '@mantine/core'
 import { InteractionRequiredAuthError } from '@azure/msal-browser'
 import { AuthenticatedTemplate, UnauthenticatedTemplate, useMsal } from '@azure/msal-react'
 
 const apiScopes = [import.meta.env.VITE_API_SCOPE]
 
+type Word = { id: number; ukrainian: string; translation: string | null; createdAt: string }
+
 export default function App() {
   const { instance, accounts } = useMsal()
+  const account = accounts[0]
   const [me, setMe] = useState<unknown>()
+  const [words, setWords] = useState<Word[]>([])
+  const [ukrainian, setUkrainian] = useState('')
+  const [translation, setTranslation] = useState('')
   const [error, setError] = useState<string>()
 
-  async function callMe() {
+  async function callApi(path: string, method = 'GET', body?: unknown) {
+    const request = { scopes: apiScopes, account }
+    const token = await instance.acquireTokenSilent(request).catch((e) => {
+      if (e instanceof InteractionRequiredAuthError) {
+        return instance.acquireTokenPopup(request)
+      }
+      throw e
+    })
+    return fetch(`${import.meta.env.VITE_API_URL}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token.accessToken}`,
+        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    })
+  }
+
+  async function run(description: string, action: () => Promise<void>) {
     setError(undefined)
     try {
-      const request = { scopes: apiScopes, account: accounts[0] }
-      const token = await instance.acquireTokenSilent(request).catch((e) => {
-        if (e instanceof InteractionRequiredAuthError) {
-          return instance.acquireTokenPopup(request)
-        }
-        throw e
-      })
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/me`, {
-        headers: { Authorization: `Bearer ${token.accessToken}` },
-      })
-      if (!response.ok) {
-        throw new Error(`API returned ${response.status}`)
-      }
-      setMe(await response.json())
+      await action()
     } catch (e) {
-      console.error('Calling /me failed', e)
+      console.error(`${description} failed`, e)
       setError(e instanceof Error ? e.message : String(e))
     }
+  }
+
+  async function loadWords() {
+    const response = await callApi('/words')
+    if (!response.ok) {
+      throw new Error(`Loading words failed: API returned ${response.status}`)
+    }
+    setWords(await response.json())
+  }
+
+  async function addWord() {
+    const response = await callApi('/words', 'POST', { ukrainian, translation: translation || null })
+    if (response.status === 409) {
+      throw new Error(`"${ukrainian.trim()}" is already in your list.`)
+    }
+    if (!response.ok) {
+      throw new Error(`Adding the word failed: API returned ${response.status}`)
+    }
+    setUkrainian('')
+    setTranslation('')
+    await loadWords()
+  }
+
+  async function callMe() {
+    const response = await callApi('/me')
+    if (!response.ok) {
+      throw new Error(`API returned ${response.status}`)
+    }
+    setMe(await response.json())
+  }
+
+  // Load once per signed-in account: loadWords and the account object are new on every render, the ID isn't.
+  const accountId = account?.homeAccountId
+  useEffect(() => {
+    if (!accountId) {
+      return
+    }
+    loadWords().catch((e) => {
+      console.error('Loading words failed', e)
+      setError(e instanceof Error ? e.message : String(e))
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountId])
+
+  function submitWord(event: FormEvent) {
+    event.preventDefault()
+    void run('Adding a word', addWord)
   }
 
   return (
@@ -41,14 +99,48 @@ export default function App() {
           <Button onClick={() => instance.loginRedirect({ scopes: apiScopes })}>Sign in</Button>
         </UnauthenticatedTemplate>
         <AuthenticatedTemplate>
-          <Text>Signed in as {accounts[0]?.name ?? accounts[0]?.username}</Text>
+          <Text>Signed in as {account?.name ?? account?.username}</Text>
           <Group>
-            <Button onClick={callMe}>Who am I?</Button>
+            <Button onClick={() => run('Calling /me', callMe)}>Who am I?</Button>
             <Button variant="default" onClick={() => instance.logoutRedirect()}>
               Sign out
             </Button>
           </Group>
           {me !== undefined && <Code block>{JSON.stringify(me, null, 2)}</Code>}
+
+          <form onSubmit={submitWord}>
+            <Group align="end">
+              <TextInput
+                label="Ukrainian"
+                required
+                value={ukrainian}
+                onChange={(e) => setUkrainian(e.currentTarget.value)}
+              />
+              <TextInput
+                label="Translation"
+                value={translation}
+                onChange={(e) => setTranslation(e.currentTarget.value)}
+              />
+              <Button type="submit">Add</Button>
+            </Group>
+          </form>
+
+          <Table>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Ukrainian</Table.Th>
+                <Table.Th>Translation</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {words.map((word) => (
+                <Table.Tr key={word.id}>
+                  <Table.Td>{word.ukrainian}</Table.Td>
+                  <Table.Td>{word.translation}</Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
         </AuthenticatedTemplate>
         {error && <Alert color="red">{error}</Alert>}
       </Stack>
