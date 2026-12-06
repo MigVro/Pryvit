@@ -78,6 +78,7 @@ resource budget 'Microsoft.Consumption/budgets@2026-06-01' = {
         threshold: 100
         thresholdType: 'Actual'
         contactEmails: [alertEmail]
+        contactGroups: [app.outputs.budgetActionGroupId]
       }
       forecast100: {
         enabled: true

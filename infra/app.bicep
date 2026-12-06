@@ -56,6 +56,10 @@ resource logs 'Microsoft.OperationalInsights/workspaces@2025-02-01' = {
     sku: {
       name: 'PerGB2018'
     }
+    // Ingestion stops for the rest of the day at the cap; about 3 GB a month at most.
+    workspaceCapping: {
+      dailyQuotaGb: json('0.1')
+    }
   }
 }
 
@@ -201,6 +205,68 @@ resource clientDeployer 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
+// Stops the API when the budget's actual-cost alert fires; restart by hand with the containerApps/start action.
+resource budgetStopper 'Microsoft.Logic/workflows@2019-05-01' = {
+  name: 'logic-pryvit-budget-stop'
+  location: location
+  identity: {
+    type: 'SystemAssigned'
+  }
+  properties: {
+    definition: {
+      '$schema': 'https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#'
+      contentVersion: '1.0.0.0'
+      triggers: {
+        manual: {
+          type: 'Request'
+          kind: 'Http'
+        }
+      }
+      actions: {
+        stopApi: {
+          type: 'Http'
+          runAfter: {}
+          inputs: {
+            method: 'POST'
+            uri: '${az.environment().resourceManager}${substring(resourceId('Microsoft.App/containerApps', 'ca-pryvit-api'), 1)}/stop?api-version=2025-01-01'
+            authentication: {
+              type: 'ManagedServiceIdentity'
+              audience: az.environment().resourceManager
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+resource budgetStopperOnApi 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!empty(apiImage)) {
+  name: guid(resourceId('Microsoft.App/containerApps', 'ca-pryvit-api'), budgetStopper.id, contributorRoleId)
+  scope: api
+  properties: {
+    principalId: budgetStopper.identity.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', contributorRoleId)
+  }
+}
+
+resource budgetActions 'Microsoft.Insights/actionGroups@2024-10-01-preview' = {
+  name: 'ag-pryvit-budget'
+  location: 'global'
+  properties: {
+    enabled: true
+    groupShortName: 'pryvitbudget'
+    logicAppReceivers: [
+      {
+        name: 'stop-api'
+        resourceId: budgetStopper.id
+        callbackUrl: listCallbackUrl('${budgetStopper.id}/triggers/manual', '2019-05-01').value
+        useCommonAlertSchema: true
+      }
+    ]
+  }
+}
+
 output registryName string = registry.name
 output registryServer string = registry.properties.loginServer
 output apiHost string = api.?properties.configuration.ingress.fqdn ?? ''
@@ -208,3 +274,4 @@ output sqlServerHost string = sqlServer.properties.fullyQualifiedDomainName
 output clientName string = client.name
 output clientHost string = client.properties.defaultHostname
 output githubClientId string = githubIdentity.properties.clientId
+output budgetActionGroupId string = budgetActions.id
