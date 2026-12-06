@@ -5,7 +5,11 @@ import { AuthenticatedTemplate, UnauthenticatedTemplate, useMsal } from '@azure/
 
 const apiScopes = [import.meta.env.VITE_API_SCOPE]
 
-type Word = { id: number; ukrainian: string; translation: string | null; createdAt: string }
+type Word = { id: number; ukrainian: string; translation: string | null; createdAt: string; hasAudio: boolean }
+
+// The worker translates and then generates audio, so hasAudio means it is done with the word.
+const pollIntervalMs = 2000
+const pollAttempts = 10
 
 export default function App() {
   const { instance, accounts } = useMsal()
@@ -49,7 +53,9 @@ export default function App() {
     if (!response.ok) {
       throw new Error(`Loading words failed: API returned ${response.status}`)
     }
-    setWords(await response.json())
+    const list: Word[] = await response.json()
+    setWords(list)
+    return list
   }
 
   async function addWord() {
@@ -60,9 +66,34 @@ export default function App() {
     if (!response.ok) {
       throw new Error(`Adding the word failed: API returned ${response.status}`)
     }
+    const added: Word = await response.json()
     setUkrainian('')
     setTranslation('')
     await loadWords()
+    for (let attempt = 0; attempt < pollAttempts; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, pollIntervalMs))
+      const list = await loadWords()
+      if (list.find((w) => w.id === added.id)?.hasAudio ?? true) {
+        return
+      }
+    }
+    console.warn(`Word ${added.id} has no audio after ${pollAttempts} checks; stopped polling`)
+  }
+
+  async function playAudio(word: Word) {
+    const response = await callApi(`/words/${word.id}/audio`)
+    if (!response.ok) {
+      throw new Error(`Loading the audio failed: API returned ${response.status}`)
+    }
+    const url = URL.createObjectURL(await response.blob())
+    const player = new Audio(url)
+    player.onended = () => URL.revokeObjectURL(url)
+    try {
+      await player.play()
+    } catch (e) {
+      URL.revokeObjectURL(url)
+      throw e
+    }
   }
 
   async function callMe() {
@@ -130,6 +161,7 @@ export default function App() {
               <Table.Tr>
                 <Table.Th>Ukrainian</Table.Th>
                 <Table.Th>Translation</Table.Th>
+                <Table.Th>Audio</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -137,6 +169,18 @@ export default function App() {
                 <Table.Tr key={word.id}>
                   <Table.Td>{word.ukrainian}</Table.Td>
                   <Table.Td>{word.translation}</Table.Td>
+                  <Table.Td>
+                    {word.hasAudio && (
+                      <Button
+                        size="compact-sm"
+                        variant="subtle"
+                        aria-label={`Play ${word.ukrainian}`}
+                        onClick={() => run('Playing audio', () => playAudio(word))}
+                      >
+                        Play
+                      </Button>
+                    )}
+                  </Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>
