@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Alert, Button, Code, Container, Group, Stack, Table, Text, TextInput, Title } from '@mantine/core'
+import { Alert, Button, Code, Container, Group, Stack, Table, Tabs, Text, TextInput, Title } from '@mantine/core'
 import { InteractionRequiredAuthError } from '@azure/msal-browser'
 import { AuthenticatedTemplate, UnauthenticatedTemplate, useMsal } from '@azure/msal-react'
+import Review from './Review.tsx'
 
 const apiScopes = [import.meta.env.VITE_API_SCOPE]
 
-type Word = { id: number; ukrainian: string; translation: string | null; createdAt: string; hasAudio: boolean }
+export type Word = { id: number; ukrainian: string; translation: string | null; createdAt: string; hasAudio: boolean }
 
 // The worker translates and then generates audio, so hasAudio means it is done with the word.
 const pollIntervalMs = 2000
@@ -139,52 +140,66 @@ export default function App() {
           </Group>
           {me !== undefined && <Code block>{JSON.stringify(me, null, 2)}</Code>}
 
-          <form onSubmit={submitWord}>
-            <Group align="end">
-              <TextInput
-                label="Ukrainian"
-                required
-                value={ukrainian}
-                onChange={(e) => setUkrainian(e.currentTarget.value)}
-              />
-              <TextInput
-                label="Translation"
-                value={translation}
-                onChange={(e) => setTranslation(e.currentTarget.value)}
-              />
-              <Button type="submit">Add</Button>
-            </Group>
-          </form>
+          {/* Unmounting the hidden tab makes Review fetch the due words each time it's opened. */}
+          <Tabs defaultValue="words" keepMounted={false}>
+            <Tabs.List mb="md">
+              <Tabs.Tab value="words">Words</Tabs.Tab>
+              <Tabs.Tab value="review">Review</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="words">
+              <Stack>
+                <form onSubmit={submitWord}>
+                  <Group align="end">
+                    <TextInput
+                      label="Ukrainian"
+                      required
+                      value={ukrainian}
+                      onChange={(e) => setUkrainian(e.currentTarget.value)}
+                    />
+                    <TextInput
+                      label="Translation"
+                      value={translation}
+                      onChange={(e) => setTranslation(e.currentTarget.value)}
+                    />
+                    <Button type="submit">Add</Button>
+                  </Group>
+                </form>
 
-          <Table>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Ukrainian</Table.Th>
-                <Table.Th>Translation</Table.Th>
-                <Table.Th>Audio</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {words.map((word) => (
-                <Table.Tr key={word.id}>
-                  <Table.Td>{word.ukrainian}</Table.Td>
-                  <Table.Td>{word.translation}</Table.Td>
-                  <Table.Td>
-                    {word.hasAudio && (
-                      <Button
-                        size="compact-sm"
-                        variant="subtle"
-                        aria-label={`Play ${word.ukrainian}`}
-                        onClick={() => run('Playing audio', () => playAudio(word))}
-                      >
-                        Play
-                      </Button>
-                    )}
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+                <Table>
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th>Ukrainian</Table.Th>
+                      <Table.Th>Translation</Table.Th>
+                      <Table.Th>Audio</Table.Th>
+                    </Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {words.map((word) => (
+                      <Table.Tr key={word.id}>
+                        <Table.Td>{word.ukrainian}</Table.Td>
+                        <Table.Td>{word.translation}</Table.Td>
+                        <Table.Td>
+                          {word.hasAudio && (
+                            <Button
+                              size="compact-sm"
+                              variant="subtle"
+                              aria-label={`Play ${word.ukrainian}`}
+                              onClick={() => run('Playing audio', () => playAudio(word))}
+                            >
+                              Play
+                            </Button>
+                          )}
+                        </Table.Td>
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              </Stack>
+            </Tabs.Panel>
+            <Tabs.Panel value="review">
+              <Review callApi={callApi} playAudio={playAudio} run={run} />
+            </Tabs.Panel>
+          </Tabs>
         </AuthenticatedTemplate>
         {error && <Alert color="red">{error}</Alert>}
       </Stack>
