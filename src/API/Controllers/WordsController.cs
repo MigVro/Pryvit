@@ -11,15 +11,40 @@ public class WordsController(
     IWordRepository words, IWordQueue queue, IAudioStore audio, TimeProvider clock, ILogger<WordsController> logger)
     : ControllerBase
 {
+    private const int ReviewSessionSize = 20;
+
     public record AddWordRequest(
         [Required, MaxLength(Word.MaxTextLength)] string Ukrainian,
         [MaxLength(Word.MaxTextLength)] string? Translation);
+
+    // Nullable so a missing value is a 400 instead of "didn't know it".
+    public record ReviewRequest([Required] bool? KnewIt);
 
     public record WordResponse(int Id, string Ukrainian, string? Translation, DateTime CreatedAt, bool HasAudio);
 
     [HttpGet]
     public async Task<IEnumerable<WordResponse>> List(CancellationToken cancellationToken) =>
         (await words.ListAsync(OwnerId, cancellationToken)).Select(ToResponse);
+
+    [HttpGet("due")]
+    public async Task<IEnumerable<WordResponse>> Due(CancellationToken cancellationToken) =>
+        (await words.ListDueAsync(OwnerId, clock.GetUtcNow().UtcDateTime, ReviewSessionSize, cancellationToken))
+            .Select(ToResponse);
+
+    [HttpPost("{id:int}/review")]
+    public async Task<IActionResult> Review(int id, ReviewRequest request, CancellationToken cancellationToken)
+    {
+        var word = await words.GetAsync(id, cancellationToken);
+        if (word is null || word.OwnerId != OwnerId)
+        {
+            return NotFound();
+        }
+
+        word.Review(request.KnewIt!.Value, clock.GetUtcNow().UtcDateTime);
+        await words.SetReviewAsync(word, cancellationToken);
+        logger.LogInformation("Word {WordId} reviewed, now in box {ReviewBox}", word.Id, word.ReviewBox);
+        return NoContent();
+    }
 
     [HttpPost]
     public async Task<IActionResult> Add(AddWordRequest request, CancellationToken cancellationToken)

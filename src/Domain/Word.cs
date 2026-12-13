@@ -4,10 +4,24 @@ public class Word
 {
     public const int MaxTextLength = 200;
 
+    // Leitner: the days until the next review after reaching box 1, 2, ...
+    private static readonly int[] IntervalDays = [1, 2, 4, 8, 16, 32];
+
     public int Id { get; set; }
     public Guid OwnerId { get; set; }
     public required string Ukrainian { get; set; }
     public string? Translation { get; set; }
     public DateTime CreatedAt { get; set; }
     public string? AudioBlobName { get; set; }
+    public int ReviewBox { get; set; }
+
+    /// <summary>Null until the first review: a new word is due at once.</summary>
+    public DateTime? DueAt { get; set; }
+
+    public void Review(bool knewIt, DateTime now)
+    {
+        ReviewBox = knewIt ? Math.Min(ReviewBox + 1, IntervalDays.Length) : 0;
+        // From the start of the due day (UTC), so reviewing earlier in the day than last time still finds the word.
+        DueAt = knewIt ? now.Date.AddDays(IntervalDays[ReviewBox - 1]) : now;
+    }
 }

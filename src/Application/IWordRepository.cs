@@ -6,6 +6,11 @@ public interface IWordRepository
 {
     Task<IReadOnlyList<Word>> ListAsync(Guid ownerId, CancellationToken cancellationToken);
 
+    /// <summary>The owner's translated words that are due at <paramref name="now"/>, longest waiting first.</summary>
+    Task<IReadOnlyList<Word>> ListDueAsync(Guid ownerId, DateTime now, int limit, CancellationToken cancellationToken);
+
+    Task SetReviewAsync(Word word, CancellationToken cancellationToken);
+
     /// <returns>False when the owner already has this word.</returns>
     Task<bool> AddAsync(Word word, CancellationToken cancellationToken);
 
