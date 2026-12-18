@@ -485,3 +485,6 @@ $RECYCLE.BIN/
 
 # Working notes
 HANDOFF.md
+
+# Local SQL password for docker compose
+/.env
