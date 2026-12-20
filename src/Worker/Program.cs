@@ -1,7 +1,10 @@
 using Azure.AI.Translation.Text;
 using Azure.Core;
 using Azure.Identity;
+using Azure.Monitor.OpenTelemetry.Exporter;
 using Microsoft.Extensions.Azure;
+using OpenTelemetry;
+using OpenTelemetry.Trace;
 using Application;
 using Infrastructure;
 
@@ -28,6 +31,20 @@ builder.Services.AddAzureClients(clients =>
         new TextTranslationClient(credential, builder.Configuration.GetValue<Uri>("Translator:Endpoint")
             ?? throw new InvalidOperationException("Translator:Endpoint is not configured."), options: options));
 });
+
+// Set only in Azure, as in the API.
+if (!string.IsNullOrEmpty(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
+{
+    var pollPath = $"/{StorageWordQueue.QueueName}/messages";
+    builder.Services.AddOpenTelemetry()
+        // Logs and metrics come with the exporter; dependencies need their instrumentation named.
+        .UseAzureMonitorExporter(options => options.Credential = credential)
+        .WithTracing(tracing => tracing
+            // Leaves out the queue poll every few seconds, which would eat the daily log cap.
+            .AddHttpClientInstrumentation(http => http.FilterHttpRequestMessage = request =>
+                request.Method != HttpMethod.Get || request.RequestUri?.AbsolutePath.EndsWith(pollPath) != true)
+            .AddSqlClientInstrumentation());
+}
 
 builder.Services.AddHostedService<Worker.Worker>();
 
