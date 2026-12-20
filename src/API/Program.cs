@@ -1,3 +1,5 @@
+using Azure.Identity;
+using Azure.Monitor.OpenTelemetry.AspNetCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Azure;
@@ -9,6 +11,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
+
+// Set only in Azure: local runs, tests and CI send no telemetry.
+if (!string.IsNullOrEmpty(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
+{
+    // Ingestion is Entra-only, so the exporter needs a credential: the managed identity named by AZURE_CLIENT_ID.
+    builder.Services.AddOpenTelemetry().UseAzureMonitor(options => options.Credential = new DefaultAzureCredential());
+}
 
 builder.Services.AddWordStore();
 // Storage: connectionString locally (Azurite); in Azure serviceUri, with DefaultAzureCredential using AZURE_CLIENT_ID.
