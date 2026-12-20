@@ -6,9 +6,18 @@ import Review from './Review.tsx'
 
 const apiScopes = [import.meta.env.VITE_API_SCOPE]
 
-export type Word = { id: number; ukrainian: string; translation: string | null; createdAt: string; hasAudio: boolean }
+export type Word = {
+  id: number
+  ukrainian: string
+  translation: string | null
+  createdAt: string
+  hasAudio: boolean
+  sentence: string | null
+  sentenceTranslation: string | null
+  hasSentenceAudio: boolean
+}
 
-// The worker translates and then generates audio, so a word with both is done.
+// The worker translates, adds audio and writes the sentence last, so a word with the sentence's audio is done.
 const pollIntervalMs = 2000
 const pollAttempts = 10
 
@@ -80,7 +89,7 @@ export default function App() {
     for (let attempt = 0; attempt < pollAttempts; attempt++) {
       await new Promise((resolve) => setTimeout(resolve, pollIntervalMs))
       const word = (await loadWords()).find((w) => w.id === id)
-      if (!word || (word.hasAudio && word.translation !== null)) {
+      if (!word || (word.hasAudio && word.translation !== null && word.hasSentenceAudio)) {
         return
       }
     }
@@ -106,7 +115,7 @@ export default function App() {
       throw new Error('That word was deleted, so the change was not saved.')
     }
     const saved: Word = await response.json()
-    if (!saved.hasAudio || saved.translation === null) {
+    if (!saved.hasAudio || saved.translation === null || !saved.hasSentenceAudio) {
       await waitForProcessing(id)
     }
   }
@@ -131,8 +140,8 @@ export default function App() {
     await loadWords()
   }
 
-  async function playAudio(word: Word) {
-    const response = await callApi(`/words/${word.id}/audio`)
+  async function playAudio(word: Word, source: 'audio' | 'sentence-audio' = 'audio') {
+    const response = await callApi(`/words/${word.id}/${source}`)
     if (!response.ok) {
       throw new Error(`Loading the audio failed: API returned ${response.status}`)
     }

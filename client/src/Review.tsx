@@ -4,7 +4,7 @@ import type { Word } from './App.tsx'
 
 type Props = {
   callApi: (path: string, method?: string, body?: unknown) => Promise<Response>
-  playAudio: (word: Word) => Promise<void>
+  playAudio: (word: Word, source?: 'audio' | 'sentence-audio') => Promise<void>
   run: (description: string, action: () => Promise<void>) => Promise<void>
 }
 
@@ -69,6 +69,21 @@ export default function Review({ callApi, playAudio, run }: Props) {
         {shown ? (
           <>
             <Text size="lg">{word.translation}</Text>
+            {word.sentence && (
+              <Stack align="center" gap={4}>
+                <Text lang="uk" ta="center">
+                  {word.sentence}
+                </Text>
+                <Text c="dimmed" ta="center">
+                  {word.sentenceTranslation}
+                </Text>
+                {word.hasSentenceAudio && (
+                  <Button variant="subtle" onClick={() => run('Playing audio', () => playAudio(word, 'sentence-audio'))}>
+                    Play sentence
+                  </Button>
+                )}
+              </Stack>
+            )}
             <Group>
               <Button color="green" disabled={saving} onClick={() => run('Saving the answer', () => answer(word, true))}>
                 Knew it
