@@ -64,15 +64,7 @@ public class WordsController(
             return Conflict();
         }
 
-        // The word is saved either way; if the queue fails it just stays without translation and audio.
-        try
-        {
-            await queue.EnqueueAsync(word.Id, cancellationToken);
-        }
-        catch (Exception e)
-        {
-            logger.LogError(e, "Queueing word {WordId} for processing failed", word.Id);
-        }
+        await TryEnqueueAsync(word.Id, cancellationToken);
 
         return StatusCode(StatusCodes.Status201Created, ToResponse(word));
     }
@@ -106,14 +98,7 @@ public class WordsController(
         // Also retries a word whose earlier processing failed.
         if (word.Translation is null || word.AudioBlobName is null || word.SentenceAudioBlobName is null)
         {
-            try
-            {
-                await queue.EnqueueAsync(word.Id, cancellationToken);
-            }
-            catch (Exception e)
-            {
-                logger.LogError(e, "Queueing word {WordId} for processing failed", word.Id);
-            }
+            await TryEnqueueAsync(word.Id, cancellationToken);
         }
 
         return Ok(ToResponse(word));
@@ -157,6 +142,19 @@ public class WordsController(
         }
 
         return File(await audio.OpenAsync(word.SentenceAudioBlobName, cancellationToken), "audio/mpeg");
+    }
+
+    // The word is saved either way; if the queue fails it just stays without translation and audio.
+    private async Task TryEnqueueAsync(int wordId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await queue.EnqueueAsync(wordId, cancellationToken);
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Queueing word {WordId} for processing failed", wordId);
+        }
     }
 
     // Entra puts the user's object ID in every access token; without it the token isn't a user token.
