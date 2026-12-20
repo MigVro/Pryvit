@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Group, Paper, Stack, Text } from '@mantine/core'
+import { Button, Group, Paper, SegmentedControl, Stack, Text, TextInput } from '@mantine/core'
 import type { Word } from './App.tsx'
 
 type Props = {
@@ -8,11 +8,28 @@ type Props = {
   run: (description: string, action: () => Promise<void>) => Promise<void>
 }
 
+// Ignores what a learner shouldn't be marked down for: case, stress marks, outer punctuation and apostrophe variants.
+function normalize(text: string) {
+  return (
+    text
+      .normalize('NFD')
+      // Only the stress accents: й and ї also decompose, and their marks must stay.
+      .replace(/[\u0300\u0301]/g, '')
+      .normalize('NFC')
+      .replace(/['’‘ʼ`]/g, "'")
+      .replace(/^[\s.,!?;:…]+|[\s.,!?;:…]+$/g, '')
+      .toLocaleLowerCase('uk')
+  )
+}
+
 export default function Review({ callApi, playAudio, run }: Props) {
   // undefined while loading; the first card is the one being asked.
   const [cards, setCards] = useState<Word[]>()
   const [shown, setShown] = useState(false)
   const [saving, setSaving] = useState(false)
+  // Reverse: the translation is shown and the Ukrainian is typed.
+  const [reverse, setReverse] = useState(false)
+  const [typed, setTyped] = useState('')
 
   async function loadDue() {
     const response = await callApi('/words/due')
@@ -31,6 +48,7 @@ export default function Review({ callApi, playAudio, run }: Props) {
       }
       const rest = cards!.slice(1)
       setShown(false)
+      setTyped('')
       setCards(rest.length > 0 ? rest : undefined)
       // Asking again at the end brings back the words that weren't known, and the next batch.
       if (rest.length === 0) {
@@ -55,20 +73,79 @@ export default function Review({ callApi, playAudio, run }: Props) {
     return <Text>Nothing to review right now.</Text>
   }
 
+  const correct = normalize(typed) === normalize(word.ukrainian)
+  const playButton = word.hasAudio && (
+    <Button variant="subtle" onClick={() => run('Playing audio', () => playAudio(word))}>
+      Play
+    </Button>
+  )
+  const gradeButton = (label: string, color: string, knewIt: boolean, focus = false) => (
+    <Button color={color} autoFocus={focus} disabled={saving} onClick={() => run('Saving the answer', () => answer(word, knewIt))}>
+      {label}
+    </Button>
+  )
+
   return (
     <Paper withBorder p="xl">
       <Stack align="center">
-        <Text size="xl" fw={700} lang="uk">
-          {word.ukrainian}
+        <SegmentedControl
+          data={[
+            { value: 'forward', label: 'Ukrainian → English' },
+            { value: 'reverse', label: 'English → Ukrainian' },
+          ]}
+          value={reverse ? 'reverse' : 'forward'}
+          onChange={(value) => {
+            setReverse(value === 'reverse')
+            setShown(false)
+            setTyped('')
+          }}
+        />
+        <Text size="xl" fw={700} lang={reverse ? 'en' : 'uk'}>
+          {reverse ? word.translation : word.ukrainian}
         </Text>
-        {word.hasAudio && (
-          <Button variant="subtle" onClick={() => run('Playing audio', () => playAudio(word))}>
-            Play
-          </Button>
-        )}
-        {shown ? (
+        {!reverse && playButton}
+        {!shown &&
+          (reverse ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (typed.trim()) {
+                  setShown(true)
+                }
+              }}
+            >
+              <Group>
+                <TextInput
+                  key={word.id}
+                  aria-label="Ukrainian word"
+                  placeholder="Type it in Ukrainian"
+                  lang="uk"
+                  autoFocus
+                  autoComplete="off"
+                  value={typed}
+                  onChange={(e) => setTyped(e.currentTarget.value)}
+                />
+                <Button type="submit">Check</Button>
+              </Group>
+            </form>
+          ) : (
+            <Button onClick={() => setShown(true)}>Show translation</Button>
+          ))}
+        {shown && (
           <>
-            <Text size="lg">{word.translation}</Text>
+            {reverse ? (
+              <>
+                <Text c={correct ? 'green' : 'red'} role="status">
+                  {correct ? 'Correct' : `Wrong, you typed: ${typed}`}
+                </Text>
+                <Text size="lg" lang="uk">
+                  {word.ukrainian}
+                </Text>
+                {playButton}
+              </>
+            ) : (
+              <Text size="lg">{word.translation}</Text>
+            )}
             {word.sentence && (
               <Stack align="center" gap={4}>
                 <Text lang="uk" ta="center">
@@ -85,16 +162,21 @@ export default function Review({ callApi, playAudio, run }: Props) {
               </Stack>
             )}
             <Group>
-              <Button color="green" disabled={saving} onClick={() => run('Saving the answer', () => answer(word, true))}>
-                Knew it
-              </Button>
-              <Button color="red" disabled={saving} onClick={() => run('Saving the answer', () => answer(word, false))}>
-                Didn't
-              </Button>
+              {!reverse ? (
+                <>
+                  {gradeButton('Knew it', 'green', true)}
+                  {gradeButton("Didn't", 'red', false)}
+                </>
+              ) : correct ? (
+                gradeButton('Next', 'green', true, true)
+              ) : (
+                <>
+                  {gradeButton('Next', 'red', false, true)}
+                  {gradeButton('I was right', 'gray', true)}
+                </>
+              )}
             </Group>
           </>
-        ) : (
-          <Button onClick={() => setShown(true)}>Show translation</Button>
         )}
       </Stack>
     </Paper>
