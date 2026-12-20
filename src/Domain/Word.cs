@@ -3,6 +3,7 @@ namespace Domain;
 public class Word
 {
     public const int MaxTextLength = 200;
+    public const int MaxSentenceLength = 400;
 
     // Leitner: the days until the next review after reaching box 1, 2, ...
     private static readonly int[] IntervalDays = [1, 2, 4, 8, 16, 32];
@@ -13,12 +14,15 @@ public class Word
     public string? Translation { get; set; }
     public DateTime CreatedAt { get; set; }
     public string? AudioBlobName { get; set; }
+    public string? Sentence { get; set; }
+    public string? SentenceTranslation { get; set; }
+    public string? SentenceAudioBlobName { get; set; }
     public int ReviewBox { get; set; }
 
     /// <summary>Null until the first review: a new word is due at once.</summary>
     public DateTime? DueAt { get; set; }
 
-    /// <summary>A changed word is a new one to learn: it loses its audio and review progress. A change of case isn't.</summary>
+    /// <summary>A changed word is a new one to learn: it loses its audio, sentence and review progress. A change of case isn't.</summary>
     /// <returns>True when it is a new word.</returns>
     public bool Edit(string ukrainian, string? translation)
     {
@@ -26,6 +30,9 @@ public class Word
         if (isNewWord)
         {
             AudioBlobName = null;
+            Sentence = null;
+            SentenceTranslation = null;
+            SentenceAudioBlobName = null;
             ReviewBox = 0;
             DueAt = null;
         }

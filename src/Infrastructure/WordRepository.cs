@@ -62,6 +62,9 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
                     if (isNewWord)
                     {
                         s.SetProperty(w => w.AudioBlobName, word.AudioBlobName)
+                            .SetProperty(w => w.Sentence, word.Sentence)
+                            .SetProperty(w => w.SentenceTranslation, word.SentenceTranslation)
+                            .SetProperty(w => w.SentenceAudioBlobName, word.SentenceAudioBlobName)
                             .SetProperty(w => w.ReviewBox, word.ReviewBox)
                             .SetProperty(w => w.DueAt, word.DueAt);
                     }

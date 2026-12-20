@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Application;
 using Domain;
+using Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using static API.Controllers.WordsController;
 
 namespace API.Tests;
@@ -151,7 +153,7 @@ public class WordsEndpointTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Edit_ChangedWord_LosesAudioAndProgressAndIsQueuedAgain()
+    public async Task Edit_ChangedWord_LosesAudioSentenceAndProgressAndIsQueuedAgain()
     {
         var owner = Guid.NewGuid();
         var client = factory.CreateClient(ApiFactory.CreateToken(owner));
@@ -160,13 +162,20 @@ public class WordsEndpointTests(ApiFactory factory)
         using var scope = factory.Services.CreateScope();
         var words = scope.ServiceProvider.GetRequiredService<IWordRepository>();
         await words.SetAudioAsync(word!.Id, "рік", $"{word.Id}.mp3", CancellationToken.None);
+        await scope.ServiceProvider.GetRequiredService<PryvitDbContext>().Words
+            .Where(w => w.Id == word.Id)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(w => w.Sentence, "Минув рік.")
+                .SetProperty(w => w.SentenceTranslation, "A year passed.")
+                .SetProperty(w => w.SentenceAudioBlobName, $"{word.Id}-sentence.mp3"));
         await client.PostAsJsonAsync($"/words/{word.Id}/review", new ReviewRequest(true));
 
-        // A change of case or translation keeps both.
+        // A change of case or translation keeps all of them.
         await client.PutAsJsonAsync($"/words/{word.Id}", new AddWordRequest("Рік", "a year"));
         var kept = await words.GetAsync(word.Id, CancellationToken.None);
         Assert.Equal(("Рік", "a year", 1), (kept!.Ukrainian, kept.Translation, kept.ReviewBox));
         Assert.NotNull(kept.AudioBlobName);
+        Assert.NotNull(kept.Sentence);
         Assert.Single(factory.Queue.Enqueued, id => id == word.Id);
 
         var response = await client.PutAsJsonAsync($"/words/{word.Id}", new AddWordRequest(" ріка ", "  "));
@@ -175,6 +184,9 @@ public class WordsEndpointTests(ApiFactory factory)
         var changed = await words.GetAsync(word.Id, CancellationToken.None);
         Assert.Equal(("ріка", null, 0), (changed!.Ukrainian, changed.Translation, changed.ReviewBox));
         Assert.Null(changed.AudioBlobName);
+        Assert.Null(changed.Sentence);
+        Assert.Null(changed.SentenceTranslation);
+        Assert.Null(changed.SentenceAudioBlobName);
         Assert.Null(changed.DueAt);
         Assert.Equal(2, factory.Queue.Enqueued.Count(id => id == word.Id));
     }

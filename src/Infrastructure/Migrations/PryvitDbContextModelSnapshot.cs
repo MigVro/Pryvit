@@ -46,6 +46,18 @@ namespace Infrastructure.Migrations
                     b.Property<int>("ReviewBox")
                         .HasColumnType("int");
 
+                    b.Property<string>("Sentence")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("SentenceAudioBlobName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("SentenceTranslation")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
                     b.Property<string>("Translation")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
