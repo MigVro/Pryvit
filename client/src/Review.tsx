@@ -22,13 +22,15 @@ function normalize(text: string) {
   )
 }
 
+const directionKey = 'reviewDirection'
+
 export default function Review({ callApi, playAudio, run }: Props) {
   // undefined while loading; the first card is the one being asked.
   const [cards, setCards] = useState<Word[]>()
   const [shown, setShown] = useState(false)
   const [saving, setSaving] = useState(false)
   // Reverse: the translation is shown and the Ukrainian is typed.
-  const [reverse, setReverse] = useState(false)
+  const [reverse, setReverse] = useState(() => localStorage.getItem(directionKey) === 'reverse')
   const [typed, setTyped] = useState('')
 
   async function loadDue() {
@@ -96,6 +98,7 @@ export default function Review({ callApi, playAudio, run }: Props) {
           value={reverse ? 'reverse' : 'forward'}
           onChange={(value) => {
             setReverse(value === 'reverse')
+            localStorage.setItem(directionKey, value)
             setShown(false)
             setTyped('')
           }}
