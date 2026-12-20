@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Alert, Button, Code, Container, Group, Stack, Table, Tabs, Text, TextInput, Title } from '@mantine/core'
 import { InteractionRequiredAuthError } from '@azure/msal-browser'
 import { AuthenticatedTemplate, UnauthenticatedTemplate, useMsal } from '@azure/msal-react'
@@ -8,7 +8,7 @@ const apiScopes = [import.meta.env.VITE_API_SCOPE]
 
 export type Word = { id: number; ukrainian: string; translation: string | null; createdAt: string; hasAudio: boolean }
 
-// The worker translates and then generates audio, so hasAudio means it is done with the word.
+// The worker translates and then generates audio, so a word with both is done.
 const pollIntervalMs = 2000
 const pollAttempts = 10
 
@@ -20,6 +20,8 @@ export default function App() {
   const [ukrainian, setUkrainian] = useState('')
   const [translation, setTranslation] = useState('')
   const [error, setError] = useState<string>()
+  // The row being edited, holding the typed values.
+  const [editing, setEditing] = useState<{ id: number; ukrainian: string; translation: string }>()
 
   async function callApi(path: string, method = 'GET', body?: unknown) {
     const request = { scopes: apiScopes, account }
@@ -71,14 +73,50 @@ export default function App() {
     setUkrainian('')
     setTranslation('')
     await loadWords()
+    await waitForProcessing(added.id)
+  }
+
+  async function waitForProcessing(id: number) {
     for (let attempt = 0; attempt < pollAttempts; attempt++) {
       await new Promise((resolve) => setTimeout(resolve, pollIntervalMs))
-      const list = await loadWords()
-      if (list.find((w) => w.id === added.id)?.hasAudio ?? true) {
+      const word = (await loadWords()).find((w) => w.id === id)
+      if (!word || (word.hasAudio && word.translation !== null)) {
         return
       }
     }
-    console.warn(`Word ${added.id} has no audio after ${pollAttempts} checks; stopped polling`)
+    console.warn(`Word ${id} is not fully processed after ${pollAttempts} checks; stopped polling`)
+  }
+
+  async function saveEdit() {
+    const { id, ukrainian, translation } = editing!
+    if (!ukrainian.trim()) {
+      return
+    }
+    const response = await callApi(`/words/${id}`, 'PUT', { ukrainian, translation: translation || null })
+    if (response.status === 409) {
+      throw new Error(`"${ukrainian.trim()}" is already in your list.`)
+    }
+    if (!response.ok && response.status !== 404) {
+      throw new Error(`Saving the word failed: API returned ${response.status}`)
+    }
+    // Another row may have been opened while this one was saving.
+    setEditing((current) => (current?.id === id ? undefined : current))
+    await loadWords()
+    if (response.status === 404) {
+      throw new Error('That word was deleted, so the change was not saved.')
+    }
+    const saved: Word = await response.json()
+    if (!saved.hasAudio || saved.translation === null) {
+      await waitForProcessing(id)
+    }
+  }
+
+  function onEditKey(event: KeyboardEvent) {
+    if (event.key === 'Enter') {
+      void run('Saving the word', saveEdit)
+    } else if (event.key === 'Escape') {
+      setEditing(undefined)
+    }
   }
 
   async function deleteWord(word: Word) {
@@ -187,35 +225,90 @@ export default function App() {
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
-                    {words.map((word) => (
-                      <Table.Tr key={word.id}>
-                        <Table.Td>{word.ukrainian}</Table.Td>
-                        <Table.Td>{word.translation}</Table.Td>
-                        <Table.Td>
-                          {word.hasAudio && (
-                            <Button
-                              size="compact-sm"
-                              variant="subtle"
-                              aria-label={`Play ${word.ukrainian}`}
-                              onClick={() => run('Playing audio', () => playAudio(word))}
-                            >
-                              Play
-                            </Button>
-                          )}
-                        </Table.Td>
-                        <Table.Td>
-                          <Button
-                            size="compact-sm"
-                            variant="subtle"
-                            color="red"
-                            aria-label={`Delete ${word.ukrainian}`}
-                            onClick={() => run('Deleting a word', () => deleteWord(word))}
-                          >
-                            Delete
-                          </Button>
-                        </Table.Td>
-                      </Table.Tr>
-                    ))}
+                    {words.map((word) =>
+                      editing?.id === word.id ? (
+                        <Table.Tr key={word.id}>
+                          <Table.Td>
+                            <TextInput
+                              aria-label="Ukrainian"
+                              lang="uk"
+                              autoFocus
+                              value={editing.ukrainian}
+                              onChange={(e) => setEditing({ ...editing, ukrainian: e.currentTarget.value })}
+                              onKeyDown={onEditKey}
+                            />
+                          </Table.Td>
+                          <Table.Td>
+                            <TextInput
+                              aria-label="Translation"
+                              placeholder="Empty: translate again"
+                              value={editing.translation}
+                              onChange={(e) => setEditing({ ...editing, translation: e.currentTarget.value })}
+                              onKeyDown={onEditKey}
+                            />
+                          </Table.Td>
+                          <Table.Td />
+                          <Table.Td>
+                            <Group gap="xs" wrap="nowrap">
+                              <Button
+                                size="compact-sm"
+                                disabled={!editing.ukrainian.trim()}
+                                onClick={() => run('Saving the word', saveEdit)}
+                              >
+                                Save
+                              </Button>
+                              <Button size="compact-sm" variant="default" onClick={() => setEditing(undefined)}>
+                                Cancel
+                              </Button>
+                            </Group>
+                          </Table.Td>
+                        </Table.Tr>
+                      ) : (
+                        <Table.Tr key={word.id}>
+                          <Table.Td>{word.ukrainian}</Table.Td>
+                          <Table.Td>{word.translation}</Table.Td>
+                          <Table.Td>
+                            {word.hasAudio && (
+                              <Button
+                                size="compact-sm"
+                                variant="subtle"
+                                aria-label={`Play ${word.ukrainian}`}
+                                onClick={() => run('Playing audio', () => playAudio(word))}
+                              >
+                                Play
+                              </Button>
+                            )}
+                          </Table.Td>
+                          <Table.Td>
+                            <Group gap="xs" wrap="nowrap">
+                              <Button
+                                size="compact-sm"
+                                variant="subtle"
+                                aria-label={`Edit ${word.ukrainian}`}
+                                onClick={() =>
+                                  setEditing({
+                                    id: word.id,
+                                    ukrainian: word.ukrainian,
+                                    translation: word.translation ?? '',
+                                  })
+                                }
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                size="compact-sm"
+                                variant="subtle"
+                                color="red"
+                                aria-label={`Delete ${word.ukrainian}`}
+                                onClick={() => run('Deleting a word', () => deleteWord(word))}
+                              >
+                                Delete
+                              </Button>
+                            </Group>
+                          </Table.Td>
+                        </Table.Tr>
+                      ),
+                    )}
                   </Table.Tbody>
                 </Table>
               </Stack>
