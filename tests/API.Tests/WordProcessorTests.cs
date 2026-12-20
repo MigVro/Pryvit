@@ -43,6 +43,41 @@ public class WordProcessorTests(ApiFactory factory)
         Assert.Equal(FakeSpeech.Audio, factory.Audio.Blobs[blobName!]);
     }
 
+    [Fact]
+    public async Task WordEditedWhileProcessing_DoesNotGetTheOldResults()
+    {
+        var word = await AddWordAsync("дуб", translation: null);
+        using var scope = factory.Services.CreateScope();
+        var words = scope.ServiceProvider.GetRequiredService<IWordRepository>();
+        word.Edit("зуб", null);
+        await words.UpdateAsync(word, true, CancellationToken.None);
+
+        // What a worker that read the word before the edit would still write.
+        await words.SetTranslationAsync(word.Id, "дуб", "oak", CancellationToken.None);
+        await words.SetAudioAsync(word.Id, "дуб", $"{word.Id}.mp3", CancellationToken.None);
+
+        var saved = await GetAsync(word.Id);
+        Assert.Null(saved!.Translation);
+        Assert.Null(saved.AudioBlobName);
+    }
+
+    [Fact]
+    public async Task EditOfSameWord_KeepsAReviewSavedSinceItWasRead()
+    {
+        var word = await AddWordAsync("мак", translation: "poppy");
+        using var scope = factory.Services.CreateScope();
+        var words = scope.ServiceProvider.GetRequiredService<IWordRepository>();
+        var stale = (await words.GetAsync(word.Id, CancellationToken.None))!;
+        word.Review(true, DateTime.UtcNow);
+        await words.SetReviewAsync(word, CancellationToken.None);
+
+        await words.UpdateAsync(stale, stale.Edit("мак", "a poppy"), CancellationToken.None);
+        Assert.Equal(1, (await GetAsync(word.Id))!.ReviewBox);
+
+        await words.DeleteAsync(word.Id, word.OwnerId, CancellationToken.None);
+        Assert.Equal(UpdateResult.NotFound, await words.UpdateAsync(stale, false, CancellationToken.None));
+    }
+
     private async Task<Word> AddWordAsync(string ukrainian, string? translation)
     {
         using var scope = factory.Services.CreateScope();

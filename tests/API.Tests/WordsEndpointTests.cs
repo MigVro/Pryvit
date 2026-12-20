@@ -108,7 +108,7 @@ public class WordsEndpointTests(ApiFactory factory)
         using (var scope = factory.Services.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<IWordRepository>()
-                .SetAudioAsync(word.Id, $"{word.Id}.mp3", CancellationToken.None);
+                .SetAudioAsync(word.Id, word.Ukrainian, $"{word.Id}.mp3", CancellationToken.None);
         }
 
         var response = await owner.GetAsync($"/words/{word.Id}/audio");
@@ -148,6 +148,52 @@ public class WordsEndpointTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NoContent, byOwner.StatusCode);
         Assert.Empty((await owner.GetFromJsonAsync<List<WordResponse>>("/words"))!);
         Assert.Equal(HttpStatusCode.NotFound, (await owner.DeleteAsync($"/words/{word.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Edit_ChangedWord_LosesAudioAndProgressAndIsQueuedAgain()
+    {
+        var owner = Guid.NewGuid();
+        var client = factory.CreateClient(ApiFactory.CreateToken(owner));
+        var word = await (await client.PostAsJsonAsync("/words", new AddWordRequest("рік", "year")))
+            .Content.ReadFromJsonAsync<WordResponse>();
+        using var scope = factory.Services.CreateScope();
+        var words = scope.ServiceProvider.GetRequiredService<IWordRepository>();
+        await words.SetAudioAsync(word!.Id, "рік", $"{word.Id}.mp3", CancellationToken.None);
+        await client.PostAsJsonAsync($"/words/{word.Id}/review", new ReviewRequest(true));
+
+        // A change of case or translation keeps both.
+        await client.PutAsJsonAsync($"/words/{word.Id}", new AddWordRequest("Рік", "a year"));
+        var kept = await words.GetAsync(word.Id, CancellationToken.None);
+        Assert.Equal(("Рік", "a year", 1), (kept!.Ukrainian, kept.Translation, kept.ReviewBox));
+        Assert.NotNull(kept.AudioBlobName);
+        Assert.Single(factory.Queue.Enqueued, id => id == word.Id);
+
+        var response = await client.PutAsJsonAsync($"/words/{word.Id}", new AddWordRequest(" ріка ", "  "));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var changed = await words.GetAsync(word.Id, CancellationToken.None);
+        Assert.Equal(("ріка", null, 0), (changed!.Ukrainian, changed.Translation, changed.ReviewBox));
+        Assert.Null(changed.AudioBlobName);
+        Assert.Null(changed.DueAt);
+        Assert.Equal(2, factory.Queue.Enqueued.Count(id => id == word.Id));
+    }
+
+    [Fact]
+    public async Task Edit_SomeoneElsesWordOrIntoADuplicate_ChangesNothing()
+    {
+        var owner = ClientForNewUser();
+        await owner.PostAsJsonAsync("/words", new AddWordRequest("сад", null));
+        var word = await (await owner.PostAsJsonAsync("/words", new AddWordRequest("сил", null)))
+            .Content.ReadFromJsonAsync<WordResponse>();
+
+        var otherUser = await ClientForNewUser().PutAsJsonAsync($"/words/{word!.Id}", new AddWordRequest("сіль", null));
+        var duplicate = await owner.PutAsJsonAsync($"/words/{word.Id}", new AddWordRequest("Сад", null));
+
+        Assert.Equal(HttpStatusCode.NotFound, otherUser.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        var words = await owner.GetFromJsonAsync<List<WordResponse>>("/words");
+        Assert.Equal(["сил", "сад"], words!.Select(w => w.Ukrainian));
     }
 
     private HttpClient ClientForNewUser() => factory.CreateClient(ApiFactory.CreateToken(Guid.NewGuid()));

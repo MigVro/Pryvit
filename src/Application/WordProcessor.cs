@@ -27,16 +27,18 @@ public class WordProcessor(
             }
             else
             {
-                await words.SetTranslationAsync(wordId, translation, cancellationToken);
+                await words.SetTranslationAsync(wordId, word.Ukrainian, translation, cancellationToken);
                 logger.LogInformation("Translated word {WordId}", wordId);
             }
         }
 
         if (word.AudioBlobName is null)
         {
+            // shortcut: the name ignores the text, so two workers on one edited word could overwrite new audio
+            // with old; name the blob by text too before allowing more than one worker replica.
             var blobName = $"{wordId}.mp3";
             await audio.SaveAsync(blobName, await speech.SynthesizeAsync(word.Ukrainian, cancellationToken), cancellationToken);
-            await words.SetAudioAsync(wordId, blobName, cancellationToken);
+            await words.SetAudioAsync(wordId, word.Ukrainian, blobName, cancellationToken);
             logger.LogInformation("Generated audio for word {WordId}", wordId);
         }
     }

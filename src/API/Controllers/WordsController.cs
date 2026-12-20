@@ -76,6 +76,48 @@ public class WordsController(
         return StatusCode(StatusCodes.Status201Created, ToResponse(word));
     }
 
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Edit(int id, AddWordRequest request, CancellationToken cancellationToken)
+    {
+        var word = await words.GetAsync(id, cancellationToken);
+        if (word is null || word.OwnerId != OwnerId)
+        {
+            return NotFound();
+        }
+
+        var isNewWord = word.Edit(request.Ukrainian.Trim(),
+            string.IsNullOrWhiteSpace(request.Translation) ? null : request.Translation.Trim());
+
+        var result = await words.UpdateAsync(word, isNewWord, cancellationToken);
+        if (result == UpdateResult.NotFound)
+        {
+            return NotFound();
+        }
+
+        if (result == UpdateResult.Duplicate)
+        {
+            logger.LogInformation("Word {Ukrainian} already exists for owner {OwnerId}", word.Ukrainian, word.OwnerId);
+            return Conflict();
+        }
+
+        logger.LogInformation("Word {WordId} edited", word.Id);
+
+        // Also retries a word whose earlier processing failed.
+        if (word.Translation is null || word.AudioBlobName is null)
+        {
+            try
+            {
+                await queue.EnqueueAsync(word.Id, cancellationToken);
+            }
+            catch (Exception e)
+            {
+                logger.LogError(e, "Queueing word {WordId} for processing failed", word.Id);
+            }
+        }
+
+        return Ok(ToResponse(word));
+    }
+
     // shortcut: the audio blob stays (the API may only read blobs); clean up if storage cost ever shows.
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)

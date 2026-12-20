@@ -2,6 +2,8 @@ using Domain;
 
 namespace Application;
 
+public enum UpdateResult { Saved, Duplicate, NotFound }
+
 public interface IWordRepository
 {
     Task<IReadOnlyList<Word>> ListAsync(Guid ownerId, CancellationToken cancellationToken);
@@ -14,13 +16,23 @@ public interface IWordRepository
     /// <returns>False when the owner already has this word.</returns>
     Task<bool> AddAsync(Word word, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Saves an edited word's text and translation. Audio and review progress are written only for a new word,
+    /// so an edit can't revert a review or audio link saved since the word was read.
+    /// </summary>
+    Task<UpdateResult> UpdateAsync(Word word, bool isNewWord, CancellationToken cancellationToken);
+
     /// <returns>False when the owner has no word with this ID.</returns>
     Task<bool> DeleteAsync(int id, Guid ownerId, CancellationToken cancellationToken);
 
     Task<Word?> GetAsync(int id, CancellationToken cancellationToken);
 
-    /// <summary>Sets the translation only if the word still has none, so a translation the user entered meanwhile wins.</summary>
-    Task SetTranslationAsync(int id, string translation, CancellationToken cancellationToken);
+    /// <summary>
+    /// Sets the translation only if the word still has none, so a translation the user entered meanwhile wins,
+    /// and still reads <paramref name="ukrainian"/>, so an edited word doesn't get the old one's translation.
+    /// </summary>
+    Task SetTranslationAsync(int id, string ukrainian, string translation, CancellationToken cancellationToken);
 
-    Task SetAudioAsync(int id, string audioBlobName, CancellationToken cancellationToken);
+    /// <summary>Links the audio only if the word still reads <paramref name="ukrainian"/>.</summary>
+    Task SetAudioAsync(int id, string ukrainian, string audioBlobName, CancellationToken cancellationToken);
 }

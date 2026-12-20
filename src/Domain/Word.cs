@@ -18,6 +18,23 @@ public class Word
     /// <summary>Null until the first review: a new word is due at once.</summary>
     public DateTime? DueAt { get; set; }
 
+    /// <summary>A changed word is a new one to learn: it loses its audio and review progress. A change of case isn't.</summary>
+    /// <returns>True when it is a new word.</returns>
+    public bool Edit(string ukrainian, string? translation)
+    {
+        var isNewWord = !string.Equals(Ukrainian, ukrainian, StringComparison.OrdinalIgnoreCase);
+        if (isNewWord)
+        {
+            AudioBlobName = null;
+            ReviewBox = 0;
+            DueAt = null;
+        }
+
+        Ukrainian = ukrainian;
+        Translation = translation;
+        return isNewWord;
+    }
+
     public void Review(bool knewIt, DateTime now)
     {
         ReviewBox = knewIt ? Math.Min(ReviewBox + 1, IntervalDays.Length) : 0;

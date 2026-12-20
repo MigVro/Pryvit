@@ -50,6 +50,32 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
         }
     }
 
+    public async Task<UpdateResult> UpdateAsync(Word word, bool isNewWord, CancellationToken cancellationToken)
+    {
+        var target = db.Words.Where(w => w.Id == word.Id && w.OwnerId == word.OwnerId);
+        try
+        {
+            var rows = await target.ExecuteUpdateAsync(
+                s =>
+                {
+                    s.SetProperty(w => w.Ukrainian, word.Ukrainian).SetProperty(w => w.Translation, word.Translation);
+                    if (isNewWord)
+                    {
+                        s.SetProperty(w => w.AudioBlobName, word.AudioBlobName)
+                            .SetProperty(w => w.ReviewBox, word.ReviewBox)
+                            .SetProperty(w => w.DueAt, word.DueAt);
+                    }
+                },
+                cancellationToken);
+            return rows > 0 ? UpdateResult.Saved : UpdateResult.NotFound;
+        }
+        // ExecuteUpdate throws the SqlException itself, not a DbUpdateException.
+        catch (SqlException e) when (DuplicateKeyErrors.Contains(e.Number))
+        {
+            return UpdateResult.Duplicate;
+        }
+    }
+
     public async Task<bool> DeleteAsync(int id, Guid ownerId, CancellationToken cancellationToken) =>
         await db.Words
             .Where(w => w.Id == id && w.OwnerId == ownerId)
@@ -58,13 +84,15 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
     public async Task<Word?> GetAsync(int id, CancellationToken cancellationToken) =>
         await db.Words.AsNoTracking().FirstOrDefaultAsync(w => w.Id == id, cancellationToken);
 
-    public async Task SetTranslationAsync(int id, string translation, CancellationToken cancellationToken) =>
+    public async Task SetTranslationAsync(
+        int id, string ukrainian, string translation, CancellationToken cancellationToken) =>
         await db.Words
-            .Where(w => w.Id == id && w.Translation == null)
+            .Where(w => w.Id == id && w.Ukrainian == ukrainian && w.Translation == null)
             .ExecuteUpdateAsync(s => s.SetProperty(w => w.Translation, translation), cancellationToken);
 
-    public async Task SetAudioAsync(int id, string audioBlobName, CancellationToken cancellationToken) =>
+    public async Task SetAudioAsync(
+        int id, string ukrainian, string audioBlobName, CancellationToken cancellationToken) =>
         await db.Words
-            .Where(w => w.Id == id)
+            .Where(w => w.Id == id && w.Ukrainian == ukrainian)
             .ExecuteUpdateAsync(s => s.SetProperty(w => w.AudioBlobName, audioBlobName), cancellationToken);
 }
