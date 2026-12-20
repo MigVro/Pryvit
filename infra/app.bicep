@@ -338,7 +338,7 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = if (!empty(apiImage)) {
           env: [
             {
               name: 'ConnectionStrings__Pryvit'
-              value: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${databaseName};Authentication=Active Directory Managed Identity;User Id=${apiIdentity.properties.clientId};Encrypt=True'
+              value: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${databaseName};Authentication=Active Directory Managed Identity;User Id=${apiIdentity.properties.clientId};Encrypt=True;Connect Timeout=60'
             }
             // DefaultAzureCredential picks the managed identity named here.
             {
@@ -401,7 +401,7 @@ resource worker 'Microsoft.App/containerApps@2025-01-01' = if (!empty(workerImag
           env: [
             {
               name: 'ConnectionStrings__Pryvit'
-              value: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${databaseName};Authentication=Active Directory Managed Identity;User Id=${workerIdentity.properties.clientId};Encrypt=True'
+              value: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${databaseName};Authentication=Active Directory Managed Identity;User Id=${workerIdentity.properties.clientId};Encrypt=True;Connect Timeout=60'
             }
             {
               name: 'AZURE_CLIENT_ID'
