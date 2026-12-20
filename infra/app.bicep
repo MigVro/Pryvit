@@ -30,6 +30,7 @@ var queueContributorRoleId = '974c5e8b-45b9-4653-ba55-5f855dd0fb88'
 var blobContributorRoleId = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 var cognitiveUserRoleId = 'a97b65f3-24c7-4388-baec-2e87135dc908'
 var speechUserRoleId = 'f2dc8367-1007-4938-bd23-fe263f013447'
+var metricsPublisherRoleId = '3913510d-42f4-4e42-8a64-420c390055eb'
 
 resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' = {
   name: 'pryvit${uniqueString(resourceGroup().id)}'
@@ -216,6 +217,39 @@ resource logs 'Microsoft.OperationalInsights/workspaces@2025-02-01' = {
   }
 }
 
+// Stored in the workspace above, so telemetry counts against its daily cap.
+// Entra-only: the connection string names the endpoint, but cannot send without the role below.
+resource insights 'Microsoft.Insights/components@2020-02-02' = {
+  name: 'appi-pryvit'
+  location: location
+  kind: 'web'
+  properties: {
+    Application_Type: 'web'
+    WorkspaceResourceId: logs.id
+    DisableLocalAuth: true
+  }
+}
+
+resource apiTelemetry 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(insights.id, apiIdentity.id, metricsPublisherRoleId)
+  scope: insights
+  properties: {
+    principalId: apiIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', metricsPublisherRoleId)
+  }
+}
+
+resource workerTelemetry 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(insights.id, workerIdentity.id, metricsPublisherRoleId)
+  scope: insights
+  properties: {
+    principalId: workerIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', metricsPublisherRoleId)
+  }
+}
+
 resource environment 'Microsoft.App/managedEnvironments@2025-01-01' = {
   name: 'cae-pryvit'
   location: location
@@ -312,6 +346,10 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = if (!empty(apiImage)) {
               value: apiIdentity.properties.clientId
             }
             {
+              name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'
+              value: insights.properties.ConnectionString
+            }
+            {
               name: 'Storage__Queues__serviceUri'
               value: storage.properties.primaryEndpoints.queue
             }
@@ -332,7 +370,7 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = if (!empty(apiImage)) {
       }
     }
   }
-  dependsOn: [acrPull]
+  dependsOn: [acrPull, apiTelemetry]
 }
 
 // No ingress: it only reads the queue. KEDA starts a replica when words has messages and stops it when idle.
@@ -368,6 +406,10 @@ resource worker 'Microsoft.App/containerApps@2025-01-01' = if (!empty(workerImag
             {
               name: 'AZURE_CLIENT_ID'
               value: workerIdentity.properties.clientId
+            }
+            {
+              name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'
+              value: insights.properties.ConnectionString
             }
             {
               name: 'Storage__Queues__serviceUri'
@@ -416,7 +458,7 @@ resource worker 'Microsoft.App/containerApps@2025-01-01' = if (!empty(workerImag
       }
     }
   }
-  dependsOn: [workerAcrPull, workerQueues]
+  dependsOn: [workerAcrPull, workerQueues, workerTelemetry]
 }
 
 resource client 'Microsoft.Web/staticSites@2024-11-01' = {
