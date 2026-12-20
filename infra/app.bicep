@@ -31,6 +31,10 @@ var blobContributorRoleId = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 var cognitiveUserRoleId = 'a97b65f3-24c7-4388-baec-2e87135dc908'
 var speechUserRoleId = 'f2dc8367-1007-4938-bd23-fe263f013447'
 var metricsPublisherRoleId = '3913510d-42f4-4e42-8a64-420c390055eb'
+var openAiUserRoleId = '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd'
+// Writes the example sentences.
+var sentenceModel = 'gpt-6-luna'
+var sentenceModelVersion = '2026-09-22'
 
 resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' = {
   name: 'pryvit${uniqueString(resourceGroup().id)}'
@@ -123,6 +127,47 @@ resource speech 'Microsoft.CognitiveServices/accounts@2025-06-01' = {
   properties: {
     customSubDomainName: 'pryvit-speech-${uniqueString(resourceGroup().id)}'
     disableLocalAuth: true
+  }
+}
+
+// No free tier: billed per token. The low capacity (thousands of tokens a minute) caps how fast money can go.
+resource openAi 'Microsoft.CognitiveServices/accounts@2025-06-01' = {
+  name: 'pryvit-openai-${uniqueString(resourceGroup().id)}'
+  location: location
+  kind: 'OpenAI'
+  sku: {
+    name: 'S0'
+  }
+  properties: {
+    customSubDomainName: 'pryvit-openai-${uniqueString(resourceGroup().id)}'
+    disableLocalAuth: true
+  }
+}
+
+resource openAiModel 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' = {
+  parent: openAi
+  name: sentenceModel
+  sku: {
+    name: 'GlobalStandard'
+    capacity: 10
+  }
+  properties: {
+    model: {
+      format: 'OpenAI'
+      name: sentenceModel
+      version: sentenceModelVersion
+    }
+  }
+}
+
+// Lets the admin try prompts from their own machine.
+resource adminOpenAi 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(openAi.id, sqlAdminObjectId, openAiUserRoleId)
+  scope: openAi
+  properties: {
+    principalId: sqlAdminObjectId
+    principalType: 'User'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', openAiUserRoleId)
   }
 }
 
@@ -586,6 +631,7 @@ resource budgetActions 'Microsoft.Insights/actionGroups@2024-10-01-preview' = {
   }
 }
 
+output openAiEndpoint string = openAi.properties.endpoint
 output registryName string = registry.name
 output registryServer string = registry.properties.loginServer
 output apiHost string = api.?properties.configuration.ingress.fqdn ?? ''
