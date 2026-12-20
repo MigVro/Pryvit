@@ -81,6 +81,18 @@ export default function App() {
     console.warn(`Word ${added.id} has no audio after ${pollAttempts} checks; stopped polling`)
   }
 
+  async function deleteWord(word: Word) {
+    if (!window.confirm(`Delete "${word.ukrainian}"? This cannot be undone.`)) {
+      return
+    }
+    const response = await callApi(`/words/${word.id}`, 'DELETE')
+    // 404: already deleted, for example in another tab; reloading removes the row.
+    if (!response.ok && response.status !== 404) {
+      throw new Error(`Deleting the word failed: API returned ${response.status}`)
+    }
+    await loadWords()
+  }
+
   async function playAudio(word: Word) {
     const response = await callApi(`/words/${word.id}/audio`)
     if (!response.ok) {
@@ -171,6 +183,7 @@ export default function App() {
                       <Table.Th>Ukrainian</Table.Th>
                       <Table.Th>Translation</Table.Th>
                       <Table.Th>Audio</Table.Th>
+                      <Table.Th />
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
@@ -189,6 +202,17 @@ export default function App() {
                               Play
                             </Button>
                           )}
+                        </Table.Td>
+                        <Table.Td>
+                          <Button
+                            size="compact-sm"
+                            variant="subtle"
+                            color="red"
+                            aria-label={`Delete ${word.ukrainian}`}
+                            onClick={() => run('Deleting a word', () => deleteWord(word))}
+                          >
+                            Delete
+                          </Button>
                         </Table.Td>
                       </Table.Tr>
                     ))}

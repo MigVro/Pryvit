@@ -76,6 +76,20 @@ public class WordsController(
         return StatusCode(StatusCodes.Status201Created, ToResponse(word));
     }
 
+    // shortcut: the audio blob stays (the API may only read blobs); clean up if storage cost ever shows.
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
+    {
+        // Someone else's word is a 404 too, so IDs don't reveal which words exist.
+        if (!await words.DeleteAsync(id, OwnerId, cancellationToken))
+        {
+            return NotFound();
+        }
+
+        logger.LogInformation("Word {WordId} deleted", id);
+        return NoContent();
+    }
+
     // Streamed through the API so the storage account stays private and the owner check applies.
     [HttpGet("{id:int}/audio")]
     public async Task<IActionResult> Audio(int id, CancellationToken cancellationToken)

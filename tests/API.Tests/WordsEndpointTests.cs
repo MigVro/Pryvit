@@ -133,5 +133,22 @@ public class WordsEndpointTests(ApiFactory factory)
         Assert.False(word.HasAudio);
     }
 
+    [Fact]
+    public async Task Delete_RemovesOnlyTheOwnersWord()
+    {
+        var owner = ClientForNewUser();
+        var word = await (await owner.PostAsJsonAsync("/words", new AddWordRequest("сир", null)))
+            .Content.ReadFromJsonAsync<WordResponse>();
+
+        var byOtherUser = await ClientForNewUser().DeleteAsync($"/words/{word!.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, byOtherUser.StatusCode);
+        Assert.Single((await owner.GetFromJsonAsync<List<WordResponse>>("/words"))!);
+
+        var byOwner = await owner.DeleteAsync($"/words/{word.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, byOwner.StatusCode);
+        Assert.Empty((await owner.GetFromJsonAsync<List<WordResponse>>("/words"))!);
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.DeleteAsync($"/words/{word.Id}")).StatusCode);
+    }
+
     private HttpClient ClientForNewUser() => factory.CreateClient(ApiFactory.CreateToken(Guid.NewGuid()));
 }

@@ -50,6 +50,11 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
         }
     }
 
+    public async Task<bool> DeleteAsync(int id, Guid ownerId, CancellationToken cancellationToken) =>
+        await db.Words
+            .Where(w => w.Id == id && w.OwnerId == ownerId)
+            .ExecuteDeleteAsync(cancellationToken) > 0;
+
     public async Task<Word?> GetAsync(int id, CancellationToken cancellationToken) =>
         await db.Words.AsNoTracking().FirstOrDefaultAsync(w => w.Id == id, cancellationToken);
 
