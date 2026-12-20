@@ -118,30 +118,26 @@ public class WordsController(
         return NoContent();
     }
 
-    // Streamed through the API so the storage account stays private and the owner check applies.
     [HttpGet("{id:int}/audio")]
-    public async Task<IActionResult> Audio(int id, CancellationToken cancellationToken)
+    public Task<IActionResult> Audio(int id, CancellationToken cancellationToken) =>
+        StreamAudioAsync(id, word => word.AudioBlobName, cancellationToken);
+
+    [HttpGet("{id:int}/sentence-audio")]
+    public Task<IActionResult> SentenceAudio(int id, CancellationToken cancellationToken) =>
+        StreamAudioAsync(id, word => word.SentenceAudioBlobName, cancellationToken);
+
+    // Streamed through the API so the storage account stays private and the owner check applies.
+    private async Task<IActionResult> StreamAudioAsync(
+        int id, Func<Word, string?> blobNameOf, CancellationToken cancellationToken)
     {
         var word = await words.GetAsync(id, cancellationToken);
         // Someone else's word is a 404 too, so IDs don't reveal which words exist.
-        if (word is null || word.OwnerId != OwnerId || word.AudioBlobName is null)
+        if (word is null || word.OwnerId != OwnerId || blobNameOf(word) is not { } blobName)
         {
             return NotFound();
         }
 
-        return File(await audio.OpenAsync(word.AudioBlobName, cancellationToken), "audio/mpeg");
-    }
-
-    [HttpGet("{id:int}/sentence-audio")]
-    public async Task<IActionResult> SentenceAudio(int id, CancellationToken cancellationToken)
-    {
-        var word = await words.GetAsync(id, cancellationToken);
-        if (word is null || word.OwnerId != OwnerId || word.SentenceAudioBlobName is null)
-        {
-            return NotFound();
-        }
-
-        return File(await audio.OpenAsync(word.SentenceAudioBlobName, cancellationToken), "audio/mpeg");
+        return File(await audio.OpenAsync(blobName, cancellationToken), "audio/mpeg");
     }
 
     // The word is saved either way; if the queue fails it just stays without translation and audio.
