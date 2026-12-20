@@ -9,7 +9,7 @@ Ideas to make Pryvit more effective. Suggested order: 1, 3, 2.
 
 ## More effective (medium)
 
-3. **Example sentence per word, with audio** (2026-12-20). The Worker asks an LLM for a short sentence while processing the word. Needs cost limits and handling of bad output. Adds a paid service (cost not checked).
+3. **Example sentence per word, with audio** (2026-12-20). The Worker asks an LLM for a short sentence while processing the word. Needs cost limits and handling of bad output. Adds a paid service (cost not checked). Done and verified live 2026-12-20.
 4. **Paste a text, pick the words** (2026-12-20). Add the unknown words from a pasted text and keep the source sentence. Could replace the CSV CLI.
 
 ## Smaller
