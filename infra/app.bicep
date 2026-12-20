@@ -419,6 +419,11 @@ resource worker 'Microsoft.App/containerApps@2025-01-01' = if (!empty(workerImag
               name: 'Storage__Blobs__serviceUri'
               value: storage.properties.primaryEndpoints.blob
             }
+            // Names the worker in Application Insights; the API gets its name from Container Apps.
+            {
+              name: 'OTEL_SERVICE_NAME'
+              value: 'ca-pryvit-worker'
+            }
             {
               name: 'Translator__Endpoint'
               value: translator.properties.endpoints.TextTranslation
