@@ -3,10 +3,12 @@ using Domain;
 
 namespace Application;
 
+/// <summary>The external services that produce a word's missing content.</summary>
+public record WordGenerators(ITranslator Translator, ISpeech Speech, ISentenceGenerator Sentences);
+
 /// <summary>Fills in what a new word is missing: translation, audio and an example sentence. Safe to run twice for the same word.</summary>
 public class WordProcessor(
-    IWordRepository words, ITranslator translator, ISpeech speech, IAudioStore audio, ISentenceGenerator sentences,
-    ILogger<WordProcessor> logger)
+    IWordRepository words, WordGenerators generators, IAudioStore audio, ILogger<WordProcessor> logger)
 {
     public async Task ProcessAsync(int wordId, CancellationToken cancellationToken)
     {
@@ -20,7 +22,7 @@ public class WordProcessor(
         var meaning = word.Translation;
         if (word.Translation is null)
         {
-            var translation = (await translator.TranslateAsync(word.Ukrainian, cancellationToken)).Trim();
+            var translation = (await generators.Translator.TranslateAsync(word.Ukrainian, cancellationToken)).Trim();
             // Retrying won't make it shorter; leave the word untranslated rather than failing it into the poison queue.
             if (translation.Length is 0 or > Word.MaxTextLength)
             {
@@ -40,7 +42,7 @@ public class WordProcessor(
             // shortcut: the name ignores the text, so two workers on one edited word could overwrite new audio
             // with old; name the blob by text too before allowing more than one worker replica.
             var blobName = $"{wordId}.mp3";
-            await audio.SaveAsync(blobName, await speech.SynthesizeAsync(word.Ukrainian, cancellationToken), cancellationToken);
+            await audio.SaveAsync(blobName, await generators.Speech.SynthesizeAsync(word.Ukrainian, cancellationToken), cancellationToken);
             await words.SetAudioAsync(wordId, word.Ukrainian, blobName, cancellationToken);
             logger.LogInformation("Generated audio for word {WordId}", wordId);
         }
@@ -49,7 +51,7 @@ public class WordProcessor(
         var sentence = word.Sentence;
         if (sentence is null)
         {
-            var example = await sentences.GenerateAsync(word.Ukrainian, meaning, cancellationToken);
+            var example = await generators.Sentences.GenerateAsync(word.Ukrainian, meaning, cancellationToken);
             if (example is null
                 || example.Ukrainian.Length is 0 or > Word.MaxSentenceLength
                 || example.English.Length is 0 or > Word.MaxSentenceLength)
@@ -68,7 +70,7 @@ public class WordProcessor(
         {
             // shortcut: like the word's audio, the name ignores the text; see above.
             var blobName = $"{wordId}-sentence.mp3";
-            await audio.SaveAsync(blobName, await speech.SynthesizeAsync(sentence, cancellationToken), cancellationToken);
+            await audio.SaveAsync(blobName, await generators.Speech.SynthesizeAsync(sentence, cancellationToken), cancellationToken);
             await words.SetSentenceAudioAsync(wordId, sentence, blobName, cancellationToken);
             logger.LogInformation("Generated sentence audio for word {WordId}", wordId);
         }

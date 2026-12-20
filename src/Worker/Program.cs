@@ -20,6 +20,7 @@ builder.Services.AddOptions<SpeechOptions>().BindConfiguration("Speech")
     .Validate(o => o.Region != "" && o.ResourceId != "", "Speech:Region and Speech:ResourceId are not configured.");
 builder.Services.AddHttpClient<ISpeech, AzureSpeech>();
 builder.Services.AddSingleton<ISentenceGenerator, AzureSentenceGenerator>();
+builder.Services.AddScoped<WordGenerators>();
 builder.Services.AddScoped<WordProcessor>();
 
 // az login locally, the managed identity named by AZURE_CLIENT_ID in Azure.

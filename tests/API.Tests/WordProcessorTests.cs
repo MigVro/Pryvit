@@ -123,8 +123,9 @@ public class WordProcessorTests(ApiFactory factory)
         using var scope = factory.Services.CreateScope();
         var translator = new FakeTranslator(translation);
         var processor = new WordProcessor(
-            scope.ServiceProvider.GetRequiredService<IWordRepository>(), translator, new FakeSpeech(), factory.Audio,
-            sentences ?? new FakeSentences(null), NullLogger<WordProcessor>.Instance);
+            scope.ServiceProvider.GetRequiredService<IWordRepository>(),
+            new WordGenerators(translator, new FakeSpeech(), sentences ?? new FakeSentences(null)),
+            factory.Audio, NullLogger<WordProcessor>.Instance);
         await processor.ProcessAsync(wordId, CancellationToken.None);
         return translator;
     }
