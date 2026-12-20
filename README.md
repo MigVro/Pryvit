@@ -6,7 +6,61 @@ Learn Ukrainian with flashcards: add a word, and a background worker fetches its
 
 https://thankful-dune-02056a20f.4.azurestaticapps.net
 
-Sign-up is closed: accounts are created on request.
+Sign-up is closed: accounts are created on request. Everything scales to zero when idle, so the first request can take up to a minute.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    user(["Browser"])
+    client["React client<br/>Static Web Apps"]
+    entra["Microsoft Entra External ID"]
+
+    subgraph apps["Azure Container Apps"]
+        api["API<br/>ASP.NET Core"]
+        worker["Worker<br/>.NET"]
+    end
+
+    sql[("Azure SQL<br/>serverless")]
+    queue[["Storage queue<br/>words"]]
+    blobs[("Blob storage<br/>audio")]
+    translator["AI Translator"]
+    speech["AI Speech"]
+
+    user -->|loads| client
+    user -->|signs in| entra
+    user -->|"HTTPS + access token"| api
+    api --> sql
+    api -->|word ID| queue
+    api -->|reads audio| blobs
+    queue -->|"starts and feeds"| worker
+    worker --> sql
+    worker --> translator
+    worker --> speech
+    worker -->|writes audio| blobs
+```
+
+Adding a word:
+
+1. The API saves the word, puts its ID on the queue and answers at once.
+2. The queue starts the worker (scale from zero).
+3. The worker fills in the translation, unless you typed one, and generates the audio. Running it twice for the same word is safe.
+4. A message that keeps failing moves to the `words-poison` queue after five attempts.
+
+Reviews use Leitner spaced repetition: a known word comes back after 1, 2, 4, 8, 16 and then 32 days.
+
+## Stack and design
+
+- **Backend:** .NET 10, ASP.NET Core, EF Core. Layers: `Domain`, `Application` (interfaces and word processing), `Infrastructure` (Azure and SQL), with `API` and `Worker` as hosts.
+- **Client:** React, TypeScript, Vite, Mantine, MSAL.
+- **No keys or passwords in Azure:** the apps use managed identities for SQL, storage, Translator, Speech and telemetry.
+- **Private audio:** it is streamed through the API, which checks that the word is yours.
+- **Infrastructure as code:** Bicep in [`infra`](infra). The Entra tenant is set up by hand.
+- **Cost control:** scale to zero, free tiers, a log cap, and a budget alert that stops the apps.
+- **Observability:** OpenTelemetry to Application Insights.
+- **CI:** GitHub Actions builds and tests every push. On `main` it deploys the client with OIDC; the API, worker and database migrations are deployed by hand.
+
+Known limit: if queueing a new word fails, the word is saved but never gets its translation and audio.
 
 ## Run locally
 
