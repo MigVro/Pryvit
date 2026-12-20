@@ -123,6 +123,33 @@ public class WordsEndpointTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Sentence_IsReturnedAndItsAudioServedToTheOwnerOnly()
+    {
+        var owner = ClientForNewUser();
+        var word = await (await owner.PostAsJsonAsync("/words", new AddWordRequest("дім", "house")))
+            .Content.ReadFromJsonAsync<WordResponse>();
+        using var scope = factory.Services.CreateScope();
+        var words = scope.ServiceProvider.GetRequiredService<IWordRepository>();
+        await words.SetAudioAsync(word!.Id, "дім", $"{word.Id}.mp3", CancellationToken.None);
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync($"/words/{word.Id}/sentence-audio")).StatusCode);
+
+        // A word without a sentence is queued again when saved.
+        await owner.PutAsJsonAsync($"/words/{word.Id}", new AddWordRequest("дім", "house"));
+        Assert.Equal(2, factory.Queue.Enqueued.Count(id => id == word.Id));
+
+        await words.SetSentenceAsync(word.Id, "дім", new("Це мій дім.", "This is my house."), CancellationToken.None);
+        await words.SetSentenceAudioAsync(word.Id, "Це мій дім.", $"{word.Id}-sentence.mp3", CancellationToken.None);
+        factory.Audio.Blobs[$"{word.Id}-sentence.mp3"] = [7, 8];
+
+        Assert.Equal([7, 8], await owner.GetByteArrayAsync($"/words/{word.Id}/sentence-audio"));
+        var otherUser = await ClientForNewUser().GetAsync($"/words/{word.Id}/sentence-audio");
+        Assert.Equal(HttpStatusCode.NotFound, otherUser.StatusCode);
+        var listed = (await owner.GetFromJsonAsync<List<WordResponse>>("/words"))!.Single();
+        Assert.Equal(("Це мій дім.", "This is my house.", true),
+            (listed.Sentence, listed.SentenceTranslation, listed.HasSentenceAudio));
+    }
+
+    [Fact]
     public async Task Audio_NotGeneratedYet_Returns404()
     {
         var client = ClientForNewUser();

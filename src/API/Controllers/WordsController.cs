@@ -20,7 +20,8 @@ public class WordsController(
     // Nullable so a missing value is a 400 instead of "didn't know it".
     public record ReviewRequest([Required] bool? KnewIt);
 
-    public record WordResponse(int Id, string Ukrainian, string? Translation, DateTime CreatedAt, bool HasAudio);
+    public record WordResponse(int Id, string Ukrainian, string? Translation, DateTime CreatedAt, bool HasAudio,
+        string? Sentence, string? SentenceTranslation, bool HasSentenceAudio);
 
     [HttpGet]
     public async Task<IEnumerable<WordResponse>> List(CancellationToken cancellationToken) =>
@@ -103,7 +104,7 @@ public class WordsController(
         logger.LogInformation("Word {WordId} edited", word.Id);
 
         // Also retries a word whose earlier processing failed.
-        if (word.Translation is null || word.AudioBlobName is null)
+        if (word.Translation is null || word.AudioBlobName is null || word.SentenceAudioBlobName is null)
         {
             try
             {
@@ -146,9 +147,22 @@ public class WordsController(
         return File(await audio.OpenAsync(word.AudioBlobName, cancellationToken), "audio/mpeg");
     }
 
+    [HttpGet("{id:int}/sentence-audio")]
+    public async Task<IActionResult> SentenceAudio(int id, CancellationToken cancellationToken)
+    {
+        var word = await words.GetAsync(id, cancellationToken);
+        if (word is null || word.OwnerId != OwnerId || word.SentenceAudioBlobName is null)
+        {
+            return NotFound();
+        }
+
+        return File(await audio.OpenAsync(word.SentenceAudioBlobName, cancellationToken), "audio/mpeg");
+    }
+
     // Entra puts the user's object ID in every access token; without it the token isn't a user token.
     private Guid OwnerId => Guid.Parse(User.FindFirst("oid")?.Value
         ?? throw new InvalidOperationException("Access token has no oid claim."));
 
-    private static WordResponse ToResponse(Word word) => new(word.Id, word.Ukrainian, word.Translation, word.CreatedAt, word.AudioBlobName is not null);
+    private static WordResponse ToResponse(Word word) => new(word.Id, word.Ukrainian, word.Translation, word.CreatedAt,
+        word.AudioBlobName is not null, word.Sentence, word.SentenceTranslation, word.SentenceAudioBlobName is not null);
 }
