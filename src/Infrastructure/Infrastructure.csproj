@@ -11,6 +11,7 @@
     <!-- Pinned over the vulnerable 10.0.2 that SqlClient and JwtBearer bring in (GHSA-jhxf-6qff-p2jg). -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
+    <PackageReference Include="OpenAI" Version="2.15.0" />
   </ItemGroup>
 
   <PropertyGroup>

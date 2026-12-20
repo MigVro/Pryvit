@@ -3,9 +3,10 @@ using Domain;
 
 namespace Application;
 
-/// <summary>Fills in what a new word is missing: translation and audio. Safe to run twice for the same word.</summary>
+/// <summary>Fills in what a new word is missing: translation, audio and an example sentence. Safe to run twice for the same word.</summary>
 public class WordProcessor(
-    IWordRepository words, ITranslator translator, ISpeech speech, IAudioStore audio, ILogger<WordProcessor> logger)
+    IWordRepository words, ITranslator translator, ISpeech speech, IAudioStore audio, ISentenceGenerator sentences,
+    ILogger<WordProcessor> logger)
 {
     public async Task ProcessAsync(int wordId, CancellationToken cancellationToken)
     {
@@ -16,6 +17,7 @@ public class WordProcessor(
             return;
         }
 
+        var meaning = word.Translation;
         if (word.Translation is null)
         {
             var translation = (await translator.TranslateAsync(word.Ukrainian, cancellationToken)).Trim();
@@ -28,6 +30,7 @@ public class WordProcessor(
             else
             {
                 await words.SetTranslationAsync(wordId, word.Ukrainian, translation, cancellationToken);
+                meaning = translation;
                 logger.LogInformation("Translated word {WordId}", wordId);
             }
         }
@@ -40,6 +43,34 @@ public class WordProcessor(
             await audio.SaveAsync(blobName, await speech.SynthesizeAsync(word.Ukrainian, cancellationToken), cancellationToken);
             await words.SetAudioAsync(wordId, word.Ukrainian, blobName, cancellationToken);
             logger.LogInformation("Generated audio for word {WordId}", wordId);
+        }
+
+        // Last, so a failing sentence never holds back the translation or the word's audio.
+        var sentence = word.Sentence;
+        if (sentence is null)
+        {
+            var example = await sentences.GenerateAsync(word.Ukrainian, meaning, cancellationToken);
+            if (example is null
+                || example.Ukrainian.Length is 0 or > Word.MaxSentenceLength
+                || example.English.Length is 0 or > Word.MaxSentenceLength)
+            {
+                logger.LogWarning("No usable sentence for word {WordId} (lengths {Length}, {TranslationLength}); skipped",
+                    wordId, example?.Ukrainian.Length, example?.English.Length);
+                return;
+            }
+
+            await words.SetSentenceAsync(wordId, word.Ukrainian, example, cancellationToken);
+            sentence = example.Ukrainian;
+            logger.LogInformation("Generated sentence for word {WordId}", wordId);
+        }
+
+        if (word.SentenceAudioBlobName is null)
+        {
+            // shortcut: like the word's audio, the name ignores the text; see above.
+            var blobName = $"{wordId}-sentence.mp3";
+            await audio.SaveAsync(blobName, await speech.SynthesizeAsync(sentence, cancellationToken), cancellationToken);
+            await words.SetSentenceAudioAsync(wordId, sentence, blobName, cancellationToken);
+            logger.LogInformation("Generated sentence audio for word {WordId}", wordId);
         }
     }
 }

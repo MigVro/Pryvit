@@ -1,8 +1,11 @@
+using System.ClientModel.Primitives;
 using Azure.AI.Translation.Text;
 using Azure.Core;
 using Azure.Identity;
 using Azure.Monitor.OpenTelemetry.Exporter;
 using Microsoft.Extensions.Azure;
+using OpenAI;
+using OpenAI.Chat;
 using OpenTelemetry;
 using OpenTelemetry.Trace;
 using Application;
@@ -16,6 +19,7 @@ builder.Services.AddSingleton<IAudioStore, BlobAudioStore>();
 builder.Services.AddOptions<SpeechOptions>().BindConfiguration("Speech")
     .Validate(o => o.Region != "" && o.ResourceId != "", "Speech:Region and Speech:ResourceId are not configured.");
 builder.Services.AddHttpClient<ISpeech, AzureSpeech>();
+builder.Services.AddSingleton<ISentenceGenerator, AzureSentenceGenerator>();
 builder.Services.AddScoped<WordProcessor>();
 
 // az login locally, the managed identity named by AZURE_CLIENT_ID in Azure.
@@ -30,6 +34,18 @@ builder.Services.AddAzureClients(clients =>
     clients.AddClient<TextTranslationClient, TextTranslationClientOptions>((options, credential, _) =>
         new TextTranslationClient(credential, builder.Configuration.GetValue<Uri>("Translator:Endpoint")
             ?? throw new InvalidOperationException("Translator:Endpoint is not configured."), options: options));
+});
+
+builder.Services.AddSingleton(_ =>
+{
+    var endpoint = builder.Configuration.GetValue<Uri>("OpenAi:Endpoint")
+        ?? throw new InvalidOperationException("OpenAi:Endpoint is not configured.");
+    var model = builder.Configuration["OpenAi:SentenceModel"]
+        ?? throw new InvalidOperationException("OpenAi:SentenceModel is not configured.");
+#pragma warning disable OPENAI001 // The Entra token constructor is marked experimental; the other one needs an API key.
+    return new ChatClient(model, new BearerTokenPolicy(credential, "https://cognitiveservices.azure.com/.default"),
+        new OpenAIClientOptions { Endpoint = new Uri(endpoint, "openai/v1/") });
+#pragma warning restore OPENAI001
 });
 
 // Set only in Azure, as in the API.

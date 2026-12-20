@@ -237,6 +237,16 @@ resource workerTranslator 'Microsoft.Authorization/roleAssignments@2022-04-01' =
   }
 }
 
+resource workerOpenAi 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(openAi.id, workerIdentity.id, openAiUserRoleId)
+  scope: openAi
+  properties: {
+    principalId: workerIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', openAiUserRoleId)
+  }
+}
+
 resource workerSpeech 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(speech.id, workerIdentity.id, speechUserRoleId)
   scope: speech
@@ -472,6 +482,14 @@ resource worker 'Microsoft.App/containerApps@2025-01-01' = if (!empty(workerImag
             {
               name: 'Translator__Endpoint'
               value: translator.properties.endpoints.TextTranslation
+            }
+            {
+              name: 'OpenAi__Endpoint'
+              value: openAi.properties.endpoint
+            }
+            {
+              name: 'OpenAi__SentenceModel'
+              value: openAiModel.name
             }
             {
               name: 'Speech__Region'

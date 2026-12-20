@@ -98,4 +98,19 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
         await db.Words
             .Where(w => w.Id == id && w.Ukrainian == ukrainian)
             .ExecuteUpdateAsync(s => s.SetProperty(w => w.AudioBlobName, audioBlobName), cancellationToken);
+
+    public async Task SetSentenceAsync(
+        int id, string ukrainian, ExampleSentence sentence, CancellationToken cancellationToken) =>
+        await db.Words
+            .Where(w => w.Id == id && w.Ukrainian == ukrainian && w.Sentence == null)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(w => w.Sentence, sentence.Ukrainian)
+                    .SetProperty(w => w.SentenceTranslation, sentence.English),
+                cancellationToken);
+
+    public async Task SetSentenceAudioAsync(
+        int id, string sentence, string audioBlobName, CancellationToken cancellationToken) =>
+        await db.Words
+            .Where(w => w.Id == id && w.Sentence == sentence)
+            .ExecuteUpdateAsync(s => s.SetProperty(w => w.SentenceAudioBlobName, audioBlobName), cancellationToken);
 }

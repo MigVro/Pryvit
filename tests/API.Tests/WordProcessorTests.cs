@@ -44,6 +44,34 @@ public class WordProcessorTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task NewWord_GetsASentenceInTheTranslatedSenseWithAudio()
+    {
+        var word = await AddWordAsync("ключ", translation: null);
+        var sentences = new FakeSentences(new("Ось мій ключ.", "Here is my key."));
+
+        await ProcessAsync(word.Id, "key", sentences);
+
+        Assert.Equal("key", sentences.Meaning);
+        var saved = await GetAsync(word.Id);
+        Assert.Equal(("Ось мій ключ.", "Here is my key."), (saved!.Sentence, saved.SentenceTranslation));
+        Assert.Equal($"{word.Id}-sentence.mp3", saved.SentenceAudioBlobName);
+        Assert.Contains(saved.SentenceAudioBlobName!, factory.Audio.Blobs.Keys);
+    }
+
+    [Fact]
+    public async Task TooLongSentence_IsSkippedAndTheRestIsKept()
+    {
+        var word = await AddWordAsync("ліс", translation: "forest");
+
+        await ProcessAsync(word.Id, "forest", new(new(new string('а', Word.MaxSentenceLength + 1), "Long.")));
+
+        var saved = await GetAsync(word.Id);
+        Assert.NotNull(saved!.AudioBlobName);
+        Assert.Null(saved.Sentence);
+        Assert.Null(saved.SentenceAudioBlobName);
+    }
+
+    [Fact]
     public async Task WordEditedWhileProcessing_DoesNotGetTheOldResults()
     {
         var word = await AddWordAsync("дуб", translation: null);
@@ -55,10 +83,14 @@ public class WordProcessorTests(ApiFactory factory)
         // What a worker that read the word before the edit would still write.
         await words.SetTranslationAsync(word.Id, "дуб", "oak", CancellationToken.None);
         await words.SetAudioAsync(word.Id, "дуб", $"{word.Id}.mp3", CancellationToken.None);
+        await words.SetSentenceAsync(word.Id, "дуб", new("Росте дуб.", "An oak grows."), CancellationToken.None);
+        await words.SetSentenceAudioAsync(word.Id, "Росте дуб.", $"{word.Id}-sentence.mp3", CancellationToken.None);
 
         var saved = await GetAsync(word.Id);
         Assert.Null(saved!.Translation);
         Assert.Null(saved.AudioBlobName);
+        Assert.Null(saved.Sentence);
+        Assert.Null(saved.SentenceAudioBlobName);
     }
 
     [Fact]
@@ -86,13 +118,13 @@ public class WordProcessorTests(ApiFactory factory)
         return word;
     }
 
-    private async Task<FakeTranslator> ProcessAsync(int wordId, string translation)
+    private async Task<FakeTranslator> ProcessAsync(int wordId, string translation, FakeSentences? sentences = null)
     {
         using var scope = factory.Services.CreateScope();
         var translator = new FakeTranslator(translation);
         var processor = new WordProcessor(
             scope.ServiceProvider.GetRequiredService<IWordRepository>(), translator, new FakeSpeech(), factory.Audio,
-            NullLogger<WordProcessor>.Instance);
+            sentences ?? new FakeSentences(null), NullLogger<WordProcessor>.Instance);
         await processor.ProcessAsync(wordId, CancellationToken.None);
         return translator;
     }
@@ -111,6 +143,17 @@ public class WordProcessorTests(ApiFactory factory)
         {
             Translated.Add(ukrainian);
             return Task.FromResult(translation);
+        }
+    }
+
+    private class FakeSentences(ExampleSentence? sentence) : ISentenceGenerator
+    {
+        public string? Meaning { get; private set; }
+
+        public Task<ExampleSentence?> GenerateAsync(string ukrainian, string? translation, CancellationToken cancellationToken)
+        {
+            Meaning = translation;
+            return Task.FromResult(sentence);
         }
     }
 

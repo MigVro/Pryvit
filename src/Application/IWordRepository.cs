@@ -35,4 +35,10 @@ public interface IWordRepository
 
     /// <summary>Links the audio only if the word still reads <paramref name="ukrainian"/>.</summary>
     Task SetAudioAsync(int id, string ukrainian, string audioBlobName, CancellationToken cancellationToken);
+
+    /// <summary>Saves the sentence only if the word still has none and still reads <paramref name="ukrainian"/>.</summary>
+    Task SetSentenceAsync(int id, string ukrainian, ExampleSentence sentence, CancellationToken cancellationToken);
+
+    /// <summary>Links the audio only if the word's sentence still reads <paramref name="sentence"/>.</summary>
+    Task SetSentenceAudioAsync(int id, string sentence, string audioBlobName, CancellationToken cancellationToken);
 }
