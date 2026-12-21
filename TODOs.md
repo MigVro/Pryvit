@@ -15,7 +15,7 @@ Ideas to make Pryvit more effective. Suggested order: 1, 3, 2.
 ## Smaller
 
 5. **Word stress marks** (2026-12-20). No reliable automatic source known.
-6. **Remove the "Who am I?" debug button** (2026-12-20). Do this before any demo.
+6. **Remove the "Who am I?" debug button** (2026-12-20). Do this before any demo. Done 2026-12-21.
 
 ## Earlier after-new-year list
 

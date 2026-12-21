@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { Alert, Button, Code, Container, Group, Stack, Table, Tabs, Text, TextInput, Title } from '@mantine/core'
+import { Alert, Button, Container, Group, Stack, Table, Tabs, Text, TextInput, Title } from '@mantine/core'
 import { InteractionRequiredAuthError } from '@azure/msal-browser'
 import { AuthenticatedTemplate, UnauthenticatedTemplate, useMsal } from '@azure/msal-react'
 import Review from './Review.tsx'
@@ -24,7 +24,6 @@ const pollAttempts = 10
 export default function App() {
   const { instance, accounts } = useMsal()
   const account = accounts[0]
-  const [me, setMe] = useState<unknown>()
   const [words, setWords] = useState<Word[]>([])
   const [ukrainian, setUkrainian] = useState('')
   const [translation, setTranslation] = useState('')
@@ -156,14 +155,6 @@ export default function App() {
     }
   }
 
-  async function callMe() {
-    const response = await callApi('/me')
-    if (!response.ok) {
-      throw new Error(`API returned ${response.status}`)
-    }
-    setMe(await response.json())
-  }
-
   // Load once per signed-in account: loadWords and the account object are new on every render, the ID isn't.
   const accountId = account?.homeAccountId
   useEffect(() => {
@@ -192,12 +183,10 @@ export default function App() {
         <AuthenticatedTemplate>
           <Text>Signed in as {account?.name ?? account?.username}</Text>
           <Group>
-            <Button onClick={() => run('Calling /me', callMe)}>Who am I?</Button>
             <Button variant="default" onClick={() => instance.logoutRedirect()}>
               Sign out
             </Button>
           </Group>
-          {me !== undefined && <Code block>{JSON.stringify(me, null, 2)}</Code>}
 
           {/* Unmounting the hidden tab makes Review fetch the due words each time it's opened. */}
           <Tabs defaultValue="words" keepMounted={false}>
