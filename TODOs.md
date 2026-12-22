@@ -5,7 +5,7 @@ Ideas to make Pryvit more effective. Suggested order: 1, 3, 2.
 ## Fix first (small)
 
 1. **Edit and delete words** (2026-12-20). Done and verified live 2026-12-20.
-2. **Reverse review with typing** (2026-12-20). Show English, type the Ukrainian. Needs a Ukrainian keyboard. Done 2026-12-20; not yet verified live.
+2. **Reverse review with typing** (2026-12-20). Show English, type the Ukrainian. Needs a Ukrainian keyboard. Done 2026-12-20. Verified live 2026-12-22.
 
 ## More effective (medium)
 
