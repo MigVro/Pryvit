@@ -41,4 +41,7 @@ public interface IWordRepository
 
     /// <summary>Links the audio only if the word's sentence still reads <paramref name="sentence"/>.</summary>
     Task SetSentenceAudioAsync(int id, string sentence, string audioBlobName, CancellationToken cancellationToken);
+
+    /// <summary>Marks the word processed only if it still reads <paramref name="ukrainian"/>.</summary>
+    Task SetProcessedAsync(int id, string ukrainian, DateTime processedAt, CancellationToken cancellationToken);
 }

@@ -17,6 +17,9 @@ public class Word
     public string? Sentence { get; set; }
     public string? SentenceTranslation { get; set; }
     public string? SentenceAudioBlobName { get; set; }
+
+    /// <summary>Null until the Worker has done all it can for the word, including what it skipped as unusable.</summary>
+    public DateTime? ProcessedAt { get; set; }
     public int ReviewBox { get; set; }
 
     /// <summary>Null until the first review: a new word is due at once.</summary>
@@ -33,6 +36,7 @@ public class Word
             Sentence = null;
             SentenceTranslation = null;
             SentenceAudioBlobName = null;
+            ProcessedAt = null;
             ReviewBox = 0;
             DueAt = null;
         }

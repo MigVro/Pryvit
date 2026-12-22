@@ -56,6 +56,7 @@ public class WordProcessorTests(ApiFactory factory)
         Assert.Equal(("Ось мій ключ.", "Here is my key."), (saved!.Sentence, saved.SentenceTranslation));
         Assert.Equal($"{word.Id}-sentence.mp3", saved.SentenceAudioBlobName);
         Assert.Contains(saved.SentenceAudioBlobName!, factory.Audio.Blobs.Keys);
+        Assert.NotNull(saved.ProcessedAt);
     }
 
     [Fact]
@@ -69,6 +70,7 @@ public class WordProcessorTests(ApiFactory factory)
         Assert.NotNull(saved!.AudioBlobName);
         Assert.Null(saved.Sentence);
         Assert.Null(saved.SentenceAudioBlobName);
+        Assert.NotNull(saved.ProcessedAt);
     }
 
     [Fact]
@@ -85,12 +87,14 @@ public class WordProcessorTests(ApiFactory factory)
         await words.SetAudioAsync(word.Id, "дуб", $"{word.Id}.mp3", CancellationToken.None);
         await words.SetSentenceAsync(word.Id, "дуб", new("Росте дуб.", "An oak grows."), CancellationToken.None);
         await words.SetSentenceAudioAsync(word.Id, "Росте дуб.", $"{word.Id}-sentence.mp3", CancellationToken.None);
+        await words.SetProcessedAsync(word.Id, "дуб", DateTime.UtcNow, CancellationToken.None);
 
         var saved = await GetAsync(word.Id);
         Assert.Null(saved!.Translation);
         Assert.Null(saved.AudioBlobName);
         Assert.Null(saved.Sentence);
         Assert.Null(saved.SentenceAudioBlobName);
+        Assert.Null(saved.ProcessedAt);
     }
 
     [Fact]

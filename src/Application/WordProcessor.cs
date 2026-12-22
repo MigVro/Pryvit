@@ -58,6 +58,7 @@ public class WordProcessor(
             {
                 logger.LogWarning("No usable sentence for word {WordId} (lengths {Length}, {TranslationLength}); skipped",
                     wordId, example?.Ukrainian.Length, example?.English.Length);
+                await words.SetProcessedAsync(wordId, word.Ukrainian, DateTime.UtcNow, cancellationToken);
                 return;
             }
 
@@ -74,5 +75,7 @@ public class WordProcessor(
             await words.SetSentenceAudioAsync(wordId, sentence, blobName, cancellationToken);
             logger.LogInformation("Generated sentence audio for word {WordId}", wordId);
         }
+
+        await words.SetProcessedAsync(wordId, word.Ukrainian, DateTime.UtcNow, cancellationToken);
     }
 }

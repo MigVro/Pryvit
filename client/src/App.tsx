@@ -15,9 +15,10 @@ export type Word = {
   sentence: string | null
   sentenceTranslation: string | null
   hasSentenceAudio: boolean
+  isProcessed: boolean
 }
 
-// The worker translates, adds audio and writes the sentence last, so a word with the sentence's audio is done.
+// The worker marks a word processed when it has done all it can, including what it skipped.
 const pollIntervalMs = 2000
 const pollAttempts = 10
 
@@ -88,7 +89,7 @@ export default function App() {
     for (let attempt = 0; attempt < pollAttempts; attempt++) {
       await new Promise((resolve) => setTimeout(resolve, pollIntervalMs))
       const word = (await loadWords()).find((w) => w.id === id)
-      if (!word || (word.hasAudio && word.translation !== null && word.hasSentenceAudio)) {
+      if (!word || word.isProcessed) {
         return
       }
     }
@@ -114,7 +115,7 @@ export default function App() {
       throw new Error('That word was deleted, so the change was not saved.')
     }
     const saved: Word = await response.json()
-    if (!saved.hasAudio || saved.translation === null || !saved.hasSentenceAudio) {
+    if (!saved.isProcessed) {
       await waitForProcessing(id)
     }
   }

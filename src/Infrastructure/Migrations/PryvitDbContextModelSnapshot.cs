@@ -43,6 +43,9 @@ namespace Infrastructure.Migrations
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("ProcessedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("ReviewBox")
                         .HasColumnType("int");
 

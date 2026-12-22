@@ -21,7 +21,7 @@ public class WordsController(
     public record ReviewRequest([Required] bool? KnewIt);
 
     public record WordResponse(int Id, string Ukrainian, string? Translation, DateTime CreatedAt, bool HasAudio,
-        string? Sentence, string? SentenceTranslation, bool HasSentenceAudio);
+        string? Sentence, string? SentenceTranslation, bool HasSentenceAudio, bool IsProcessed);
 
     [HttpGet]
     public async Task<IEnumerable<WordResponse>> List(CancellationToken cancellationToken) =>
@@ -158,5 +158,6 @@ public class WordsController(
         ?? throw new InvalidOperationException("Access token has no oid claim."));
 
     private static WordResponse ToResponse(Word word) => new(word.Id, word.Ukrainian, word.Translation, word.CreatedAt,
-        word.AudioBlobName is not null, word.Sentence, word.SentenceTranslation, word.SentenceAudioBlobName is not null);
+        word.AudioBlobName is not null, word.Sentence, word.SentenceTranslation, word.SentenceAudioBlobName is not null,
+        word.ProcessedAt is not null);
 }
