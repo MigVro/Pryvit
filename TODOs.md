@@ -22,3 +22,7 @@ Ideas to make Pryvit more effective. Suggested order: 1, 3, 2.
 7. **Track online resources** (2026-12-20).
 8. **Other users** (2026-12-20). Needs open sign-up, quota protection and a check of the Speech terms for public use.
 9. **Rust CLI for CSV vocabulary import** (2026-12-20). Needs command-line sign-in; large files can hit the free Translator and Speech limits.
+
+## Fixes
+
+10. **Stop polling when the Worker is done** (2026-12-22). A skipped sentence made the client poll its full 20 s. `ProcessedAt` column added. Done and deployed 2026-12-22; not yet verified live.
