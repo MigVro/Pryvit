@@ -23,6 +23,15 @@ public class BlobAudioStore(BlobServiceClient blobs) : IAudioStore
         }
     }
 
-    public async Task<Stream> OpenAsync(string name, CancellationToken cancellationToken) =>
-        await _container.GetBlobClient(name).OpenReadAsync(cancellationToken: cancellationToken);
+    public async Task<Stream?> OpenAsync(string name, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _container.GetBlobClient(name).OpenReadAsync(cancellationToken: cancellationToken);
+        }
+        catch (RequestFailedException e) when (e.ErrorCode == "BlobNotFound")
+        {
+            return null;
+        }
+    }
 }

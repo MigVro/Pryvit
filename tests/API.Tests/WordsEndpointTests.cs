@@ -163,6 +163,23 @@ public class WordsEndpointTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Audio_BlobMissing_Returns404()
+    {
+        var client = ClientForNewUser();
+        var word = await (await client.PostAsJsonAsync("/words", new AddWordRequest("мак", null)))
+            .Content.ReadFromJsonAsync<WordResponse>();
+        using (var scope = factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IWordRepository>()
+                .SetAudioAsync(word!.Id, word.Ukrainian, $"{word.Id}-gone.mp3", CancellationToken.None);
+        }
+
+        var response = await client.GetAsync($"/words/{word.Id}/audio");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Delete_RemovesOnlyTheOwnersWord()
     {
         var owner = ClientForNewUser();

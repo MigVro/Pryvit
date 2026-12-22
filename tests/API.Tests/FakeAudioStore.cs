@@ -13,6 +13,6 @@ public class FakeAudioStore : IAudioStore
         return Task.CompletedTask;
     }
 
-    public Task<Stream> OpenAsync(string name, CancellationToken cancellationToken) =>
-        Task.FromResult<Stream>(new MemoryStream(Blobs[name]));
+    public Task<Stream?> OpenAsync(string name, CancellationToken cancellationToken) =>
+        Task.FromResult<Stream?>(Blobs.TryGetValue(name, out var audio) ? new MemoryStream(audio) : null);
 }

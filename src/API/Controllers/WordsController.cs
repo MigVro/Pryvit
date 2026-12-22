@@ -137,7 +137,14 @@ public class WordsController(
             return NotFound();
         }
 
-        return File(await audio.OpenAsync(blobName, cancellationToken), "audio/mpeg");
+        var stream = await audio.OpenAsync(blobName, cancellationToken);
+        if (stream is null)
+        {
+            logger.LogWarning("Word {WordId} points to audio blob {BlobName} that does not exist", id, blobName);
+            return NotFound();
+        }
+
+        return File(stream, "audio/mpeg");
     }
 
     // The word is saved either way; if the queue fails it just stays without translation and audio.
