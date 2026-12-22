@@ -26,3 +26,4 @@ Ideas to make Pryvit more effective. Suggested order: 1, 3, 2.
 ## Fixes
 
 10. **Stop polling when the Worker is done** (2026-12-22). A skipped sentence made the client poll its full 20 s. `ProcessedAt` column added. Done and deployed 2026-12-22; not yet verified live.
+11. **Missing audio blob gives 404, not 500** (2026-12-22). `IAudioStore.OpenAsync` returns null for a missing blob. Done 2026-12-22; not yet deployed.
