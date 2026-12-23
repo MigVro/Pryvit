@@ -20,7 +20,7 @@ export type Word = {
 
 // The worker marks a word processed when it has done all it can, including what it skipped.
 const pollIntervalMs = 2000
-const pollAttempts = 10
+const pollAttempts = 30
 
 export default function App() {
   const { instance, accounts } = useMsal()
