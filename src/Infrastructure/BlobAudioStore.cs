@@ -34,4 +34,7 @@ public class BlobAudioStore(BlobServiceClient blobs) : IAudioStore
             return null;
         }
     }
+
+    public async Task DeleteAsync(string name, CancellationToken cancellationToken) =>
+        await _container.GetBlobClient(name).DeleteIfExistsAsync(cancellationToken: cancellationToken);
 }

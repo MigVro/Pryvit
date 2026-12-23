@@ -25,7 +25,6 @@ var databaseName = 'pryvit'
 var acrPullRoleId = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
 var contributorRoleId = 'b24988ac-6180-42a0-ab88-20f7382dd24c'
 var queueSenderRoleId = 'c6a89b2d-59bc-44d0-9896-0f6e12d7b80a'
-var blobReaderRoleId = '2a2b9908-6ea1-4ae2-8e65-a410df84e7d1'
 var queueContributorRoleId = '974c5e8b-45b9-4653-ba55-5f855dd0fb88'
 var blobContributorRoleId = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 var cognitiveUserRoleId = 'a97b65f3-24c7-4388-baec-2e87135dc908'
@@ -181,13 +180,13 @@ resource apiQueueSender 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-resource apiBlobReader 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(storage.id, apiIdentity.id, blobReaderRoleId)
+resource apiBlobs 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(storage.id, apiIdentity.id, blobContributorRoleId)
   scope: storage
   properties: {
     principalId: apiIdentity.properties.principalId
     principalType: 'ServicePrincipal'
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', blobReaderRoleId)
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', blobContributorRoleId)
   }
 }
 

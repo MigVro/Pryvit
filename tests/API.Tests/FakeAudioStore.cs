@@ -15,4 +15,10 @@ public class FakeAudioStore : IAudioStore
 
     public Task<Stream?> OpenAsync(string name, CancellationToken cancellationToken) =>
         Task.FromResult<Stream?>(Blobs.TryGetValue(name, out var audio) ? new MemoryStream(audio) : null);
+
+    public Task DeleteAsync(string name, CancellationToken cancellationToken)
+    {
+        Blobs.TryRemove(name, out _);
+        return Task.CompletedTask;
+    }
 }

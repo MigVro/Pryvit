@@ -104,17 +104,31 @@ public class WordsController(
         return Ok(ToResponse(word));
     }
 
-    // shortcut: the audio blob stays (the API may only read blobs); clean up if storage cost ever shows.
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {
         // Someone else's word is a 404 too, so IDs don't reveal which words exist.
-        if (!await words.DeleteAsync(id, OwnerId, cancellationToken))
+        var word = await words.GetAsync(id, cancellationToken);
+        if (word is null || word.OwnerId != OwnerId || !await words.DeleteAsync(id, OwnerId, cancellationToken))
         {
             return NotFound();
         }
 
         logger.LogInformation("Word {WordId} deleted", id);
+
+        // The row goes first: a failed blob delete leaves an orphan blob, never a word pointing at nothing.
+        foreach (var blobName in new[] { word.AudioBlobName, word.SentenceAudioBlobName }.OfType<string>())
+        {
+            try
+            {
+                await audio.DeleteAsync(blobName, cancellationToken);
+            }
+            catch (Exception e)
+            {
+                logger.LogWarning(e, "Word {WordId} deleted, but its audio blob {BlobName} could not be", id, blobName);
+            }
+        }
+
         return NoContent();
     }
 

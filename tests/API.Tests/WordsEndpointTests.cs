@@ -197,6 +197,33 @@ public class WordsEndpointTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Delete_RemovesTheWordsAudioBlobsButOnlyForTheOwner()
+    {
+        var owner = ClientForNewUser();
+        var word = await (await owner.PostAsJsonAsync("/words", new AddWordRequest("хліб", "bread")))
+            .Content.ReadFromJsonAsync<WordResponse>();
+        var audioName = $"{word!.Id}.mp3";
+        var sentenceAudioName = $"{word.Id}-sentence.mp3";
+        factory.Audio.Blobs[audioName] = [1];
+        factory.Audio.Blobs[sentenceAudioName] = [2];
+        using (var scope = factory.Services.CreateScope())
+        {
+            var words = scope.ServiceProvider.GetRequiredService<IWordRepository>();
+            await words.SetAudioAsync(word.Id, "хліб", audioName, CancellationToken.None);
+            await words.SetSentenceAsync(word.Id, "хліб", new("Я їм хліб.", "I eat bread."), CancellationToken.None);
+            await words.SetSentenceAudioAsync(word.Id, "Я їм хліб.", sentenceAudioName, CancellationToken.None);
+        }
+
+        await ClientForNewUser().DeleteAsync($"/words/{word.Id}");
+        Assert.Contains(audioName, factory.Audio.Blobs.Keys);
+        Assert.Contains(sentenceAudioName, factory.Audio.Blobs.Keys);
+
+        await owner.DeleteAsync($"/words/{word.Id}");
+        Assert.DoesNotContain(audioName, factory.Audio.Blobs.Keys);
+        Assert.DoesNotContain(sentenceAudioName, factory.Audio.Blobs.Keys);
+    }
+
+    [Fact]
     public async Task Edit_ChangedWord_LosesAudioSentenceAndProgressAndIsQueuedAgain()
     {
         var owner = Guid.NewGuid();
