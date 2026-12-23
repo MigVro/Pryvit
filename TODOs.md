@@ -27,4 +27,4 @@ Ideas to make Pryvit more effective. Suggested order: 1, 3, 2.
 
 10. **Stop polling when the Worker is done** (2026-12-22). A skipped sentence made the client poll its full 20 s. `ProcessedAt` column added. Done and deployed 2026-12-22. Verified live 2026-12-23.
 11. **Missing audio blob gives 404, not 500** (2026-12-22). `IAudioStore.OpenAsync` returns null for a missing blob. Done 2026-12-22. Deployed and verified live 2026-12-23.
-12. **Run a PR through CI** (2026-12-23). Check that the `pull_request` trigger builds and tests, and skips the Azure login and deploy steps.
+12. **Run a PR through CI** (2026-12-23). Check that the `pull_request` trigger builds and tests, and skips the Azure login and deploy steps. Done and verified 2026-12-23 (PR #1: build and tests passed, deploy steps skipped).
