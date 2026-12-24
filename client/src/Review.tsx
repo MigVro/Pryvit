@@ -130,7 +130,11 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
       <Text size="sm" c="dimmed">
         {cards.length} left in this round
       </Text>
-      {reverse && shown && <Text c="dimmed">{word.translation}</Text>}
+      {reverse && shown && (
+        <Text c="dimmed" ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
+          {word.translation}
+        </Text>
+      )}
       <Text
         ff="heading"
         fz="clamp(2.75rem, 12vw, 4.75rem)"
@@ -176,13 +180,15 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
         <>
           {reverse ? (
             <>
-              <Text c={correct ? 'green' : 'red'} role="status">
+              <Text c={correct ? 'green' : 'red'} role="status" ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
                 {correct ? 'Correct' : `Wrong, you typed: ${typed}`}
               </Text>
               {playButton}
             </>
           ) : (
-            <Text size="lg">{word.translation}</Text>
+            <Text size="lg" ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
+              {word.translation}
+            </Text>
           )}
           {word.sentence && (
             <Stack align="center" gap={4}>

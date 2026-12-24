@@ -21,7 +21,7 @@ const theme = createTheme({
   colors: {
     plum: shades(['#f5f0fa', '#e8ddf2', '#cfb9e3', '#b492d4', '#9c70c6', '#8550b4'], '#5B2A86'),
     green: shades(['#ecf7ef', '#d8edde', '#b0dabc', '#84c597', '#5fb378', '#3a9a59'], '#1F7A3D'),
-    red: shades(['#fcefee', '#f7dbd9', '#eeb5b1', '#e48b86', '#db6a63', '#c9463e'], '#B3261E'),
+    red: shades(['#fcefee', '#f7dbd9', '#f7dbd9', '#e48b86', '#db6a63', '#c9463e'], '#B3261E'),
   },
 })
 
@@ -46,7 +46,7 @@ msal
         <MsalProvider instance={msal}>
           <MantineProvider
             theme={theme}
-            cssVariablesResolver={() => ({ variables: {}, light: { '--mantine-color-dimmed': '#4A5462' }, dark: {} })}
+            cssVariablesResolver={() => ({ variables: {}, light: { '--mantine-color-dimmed': '#4A5462', '--mantine-color-placeholder': '#4A5462' }, dark: {} })}
           >
             <App />
           </MantineProvider>
