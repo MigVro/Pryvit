@@ -214,6 +214,7 @@ export default function App() {
                   <Group align="end">
                     <TextInput
                       label="Ukrainian"
+                      lang="uk"
                       required
                       value={ukrainian}
                       onChange={(e) => setUkrainian(e.currentTarget.value)}
@@ -279,7 +280,7 @@ export default function App() {
                         </Table.Tr>
                       ) : (
                         <Table.Tr key={word.id}>
-                          <Table.Td>{word.ukrainian}</Table.Td>
+                          <Table.Td lang="uk">{word.ukrainian}</Table.Td>
                           <Table.Td>{word.translation ?? (!word.isProcessed && 'Not ready yet')}</Table.Td>
                           <Table.Td>
                             {!word.hasAudio && !word.isProcessed && 'Not ready yet'}
