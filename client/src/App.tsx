@@ -29,6 +29,7 @@ export default function App() {
   const [ukrainian, setUkrainian] = useState('')
   const [translation, setTranslation] = useState('')
   const [error, setError] = useState<string>()
+  const [adding, setAdding] = useState(false)
   // The row being edited, holding the typed values.
   const [editing, setEditing] = useState<{ id: number; ukrainian: string; translation: string }>()
 
@@ -71,16 +72,23 @@ export default function App() {
   }
 
   async function addWord() {
-    const response = await callApi('/words', 'POST', { ukrainian, translation: translation || null })
-    if (response.status === 409) {
-      throw new Error(`"${ukrainian.trim()}" is already in your list.`)
+    let added: Word
+    setAdding(true)
+    // Cleared before polling, so the next word can be added while this one is processed.
+    try {
+      const response = await callApi('/words', 'POST', { ukrainian, translation: translation || null })
+      if (response.status === 409) {
+        throw new Error(`"${ukrainian.trim()}" is already in your list.`)
+      }
+      if (!response.ok) {
+        throw new Error(`Adding the word failed: API returned ${response.status}`)
+      }
+      added = await response.json()
+      setUkrainian('')
+      setTranslation('')
+    } finally {
+      setAdding(false)
     }
-    if (!response.ok) {
-      throw new Error(`Adding the word failed: API returned ${response.status}`)
-    }
-    const added: Word = await response.json()
-    setUkrainian('')
-    setTranslation('')
     await loadWords()
     await waitForProcessing(added.id)
   }
@@ -178,6 +186,11 @@ export default function App() {
     <Container py="xl">
       <Stack>
         <Title>Pryvit</Title>
+        {error && (
+          <Alert color="red" pos="sticky" top={8} style={{ zIndex: 10 }}>
+            {error}
+          </Alert>
+        )}
         <UnauthenticatedTemplate>
           <Button onClick={() => instance.loginRedirect({ scopes: apiScopes })}>Sign in</Button>
         </UnauthenticatedTemplate>
@@ -210,7 +223,9 @@ export default function App() {
                       value={translation}
                       onChange={(e) => setTranslation(e.currentTarget.value)}
                     />
-                    <Button type="submit">Add</Button>
+                    <Button type="submit" loading={adding}>
+                      Add
+                    </Button>
                   </Group>
                 </form>
 
@@ -265,8 +280,9 @@ export default function App() {
                       ) : (
                         <Table.Tr key={word.id}>
                           <Table.Td>{word.ukrainian}</Table.Td>
-                          <Table.Td>{word.translation}</Table.Td>
+                          <Table.Td>{word.translation ?? (!word.isProcessed && 'Not ready yet')}</Table.Td>
                           <Table.Td>
+                            {!word.hasAudio && !word.isProcessed && 'Not ready yet'}
                             {word.hasAudio && (
                               <Button
                                 size="compact-sm"
@@ -317,7 +333,6 @@ export default function App() {
             </Tabs.Panel>
           </Tabs>
         </AuthenticatedTemplate>
-        {error && <Alert color="red">{error}</Alert>}
       </Stack>
     </Container>
   )

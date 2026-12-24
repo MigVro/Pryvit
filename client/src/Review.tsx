@@ -32,13 +32,20 @@ export default function Review({ callApi, playAudio, run }: Props) {
   // Reverse: the translation is shown and the Ukrainian is typed.
   const [reverse, setReverse] = useState(() => localStorage.getItem(directionKey) === 'reverse')
   const [typed, setTyped] = useState('')
+  const [loadFailed, setLoadFailed] = useState(false)
 
   async function loadDue() {
-    const response = await callApi('/words/due')
-    if (!response.ok) {
-      throw new Error(`Loading the review failed: API returned ${response.status}`)
+    setLoadFailed(false)
+    try {
+      const response = await callApi('/words/due')
+      if (!response.ok) {
+        throw new Error(`Loading the review failed: API returned ${response.status}`)
+      }
+      setCards(await response.json())
+    } catch (e) {
+      setLoadFailed(true)
+      throw e
     }
-    setCards(await response.json())
   }
 
   async function answer(word: Word, knewIt: boolean) {
@@ -68,6 +75,13 @@ export default function Review({ callApi, playAudio, run }: Props) {
   }, [])
 
   if (cards === undefined) {
+    if (loadFailed) {
+      return (
+        <Group>
+          <Button onClick={() => run('Loading the review', loadDue)}>Try again</Button>
+        </Group>
+      )
+    }
     return <Text>Loading…</Text>
   }
   const word = cards[0]
