@@ -1,5 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { Alert, Box, Button, Container, Group, Stack, Tabs, Text, TextInput, Title } from '@mantine/core'
+import {
+  Alert,
+  Box,
+  Button,
+  Container,
+  Group,
+  Select,
+  Stack,
+  Tabs,
+  Text,
+  TextInput,
+  Title,
+  useMantineColorScheme,
+  type MantineColorScheme,
+} from '@mantine/core'
 import { InteractionRequiredAuthError } from '@azure/msal-browser'
 import { AuthenticatedTemplate, UnauthenticatedTemplate, useMsal } from '@azure/msal-react'
 import Review from './Review.tsx'
@@ -25,6 +39,7 @@ const pollAttempts = 30
 export default function App() {
   const { instance, accounts } = useMsal()
   const account = accounts[0]
+  const { colorScheme, setColorScheme } = useMantineColorScheme()
   // undefined until the list has loaded.
   const [words, setWords] = useState<Word[]>()
   const [tab, setTab] = useState<string | null>('review')
@@ -198,16 +213,29 @@ export default function App() {
       <Stack>
         <Group justify="space-between">
           <Title>Pryvit</Title>
-          <AuthenticatedTemplate>
-            <Group gap="xs">
+          <Group gap="xs">
+            <Select
+              aria-label="Theme"
+              size="xs"
+              w={100}
+              allowDeselect={false}
+              data={[
+                { value: 'light', label: 'Light' },
+                { value: 'dark', label: 'Dark' },
+                { value: 'auto', label: 'System' },
+              ]}
+              value={colorScheme}
+              onChange={(value) => setColorScheme(value as MantineColorScheme)}
+            />
+            <AuthenticatedTemplate>
               <Text size="sm" c="dimmed">
                 {account?.name ?? account?.username}
               </Text>
               <Button variant="subtle" size="compact-sm" onClick={() => instance.logoutRedirect()}>
                 Sign out
               </Button>
-            </Group>
-          </AuthenticatedTemplate>
+            </AuthenticatedTemplate>
+          </Group>
         </Group>
         {error && (
           <Alert color="red" pos="sticky" top={8} style={{ zIndex: 10 }}>
