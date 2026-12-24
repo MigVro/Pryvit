@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { Alert, Button, Container, Group, Stack, Table, Tabs, Text, TextInput, Title } from '@mantine/core'
+import { Alert, Box, Button, Container, Group, Stack, Tabs, Text, TextInput, Title } from '@mantine/core'
 import { InteractionRequiredAuthError } from '@azure/msal-browser'
 import { AuthenticatedTemplate, UnauthenticatedTemplate, useMsal } from '@azure/msal-react'
 import Review from './Review.tsx'
@@ -252,60 +252,60 @@ export default function App() {
                   </Group>
                 </form>
 
-                <Table>
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th>Ukrainian</Table.Th>
-                      <Table.Th>Translation</Table.Th>
-                      <Table.Th>Audio</Table.Th>
-                      <Table.Th />
-                    </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
-                    {words?.map((word) =>
-                      editing?.id === word.id ? (
-                        <Table.Tr key={word.id}>
-                          <Table.Td>
-                            <TextInput
-                              aria-label="Ukrainian"
-                              lang="uk"
-                              autoFocus
-                              value={editing.ukrainian}
-                              onChange={(e) => setEditing({ ...editing, ukrainian: e.currentTarget.value })}
-                              onKeyDown={onEditKey}
-                            />
-                          </Table.Td>
-                          <Table.Td>
-                            <TextInput
-                              aria-label="Translation"
-                              placeholder="Empty: translate again"
-                              value={editing.translation}
-                              onChange={(e) => setEditing({ ...editing, translation: e.currentTarget.value })}
-                              onKeyDown={onEditKey}
-                            />
-                          </Table.Td>
-                          <Table.Td />
-                          <Table.Td>
-                            <Group gap="xs" wrap="nowrap">
-                              <Button
-                                size="compact-sm"
-                                disabled={!editing.ukrainian.trim()}
-                                onClick={() => run('Saving the word', saveEdit)}
-                              >
-                                Save
-                              </Button>
-                              <Button size="compact-sm" variant="default" onClick={() => setEditing(undefined)}>
-                                Cancel
-                              </Button>
-                            </Group>
-                          </Table.Td>
-                        </Table.Tr>
+                <Box component="ul" m={0} p={0} style={{ listStyle: 'none' }}>
+                  {words?.map((word) => (
+                    <Box
+                      component="li"
+                      key={word.id}
+                      py="xs"
+                      style={{ borderBottom: '1px solid var(--mantine-color-default-border)' }}
+                    >
+                      {editing?.id === word.id ? (
+                        <Stack gap="xs">
+                          <TextInput
+                            aria-label="Ukrainian"
+                            lang="uk"
+                            autoFocus
+                            value={editing.ukrainian}
+                            onChange={(e) => setEditing({ ...editing, ukrainian: e.currentTarget.value })}
+                            onKeyDown={onEditKey}
+                          />
+                          <TextInput
+                            aria-label="Translation"
+                            placeholder="Empty: translate again"
+                            value={editing.translation}
+                            onChange={(e) => setEditing({ ...editing, translation: e.currentTarget.value })}
+                            onKeyDown={onEditKey}
+                          />
+                          <Group gap="xs">
+                            <Button
+                              size="compact-sm"
+                              disabled={!editing.ukrainian.trim()}
+                              onClick={() => run('Saving the word', saveEdit)}
+                            >
+                              Save
+                            </Button>
+                            <Button size="compact-sm" variant="default" onClick={() => setEditing(undefined)}>
+                              Cancel
+                            </Button>
+                          </Group>
+                        </Stack>
                       ) : (
-                        <Table.Tr key={word.id}>
-                          <Table.Td lang="uk">{word.ukrainian}</Table.Td>
-                          <Table.Td>{word.translation ?? (!word.isProcessed && 'Not ready yet')}</Table.Td>
-                          <Table.Td>
-                            {!word.hasAudio && !word.isProcessed && 'Not ready yet'}
+                        <Group justify="space-between" gap="xs">
+                          <Box style={{ flex: '1 1 12rem', minWidth: 0, overflowWrap: 'anywhere' }}>
+                            <Text lang="uk">{word.ukrainian}</Text>
+                            {word.translation && (
+                              <Text size="sm" c="dimmed">
+                                {word.translation}
+                              </Text>
+                            )}
+                            {!word.isProcessed && (!word.translation || !word.hasAudio) && (
+                              <Text size="sm" c="dimmed" fs="italic">
+                                Not ready yet
+                              </Text>
+                            )}
+                          </Box>
+                          <Group gap="xs" wrap="nowrap">
                             {word.hasAudio && (
                               <Button
                                 size="compact-sm"
@@ -316,39 +316,35 @@ export default function App() {
                                 Play
                               </Button>
                             )}
-                          </Table.Td>
-                          <Table.Td>
-                            <Group gap="xs" wrap="nowrap">
-                              <Button
-                                size="compact-sm"
-                                variant="subtle"
-                                aria-label={`Edit ${word.ukrainian}`}
-                                onClick={() =>
-                                  setEditing({
-                                    id: word.id,
-                                    ukrainian: word.ukrainian,
-                                    translation: word.translation ?? '',
-                                  })
-                                }
-                              >
-                                Edit
-                              </Button>
-                              <Button
-                                size="compact-sm"
-                                variant="subtle"
-                                color="red"
-                                aria-label={`Delete ${word.ukrainian}`}
-                                onClick={() => run('Deleting a word', () => deleteWord(word))}
-                              >
-                                Delete
-                              </Button>
-                            </Group>
-                          </Table.Td>
-                        </Table.Tr>
-                      ),
-                    )}
-                  </Table.Tbody>
-                </Table>
+                            <Button
+                              size="compact-sm"
+                              variant="subtle"
+                              aria-label={`Edit ${word.ukrainian}`}
+                              onClick={() =>
+                                setEditing({
+                                  id: word.id,
+                                  ukrainian: word.ukrainian,
+                                  translation: word.translation ?? '',
+                                })
+                              }
+                            >
+                              Edit
+                            </Button>
+                            <Button
+                              size="compact-sm"
+                              variant="subtle"
+                              color="red"
+                              aria-label={`Delete ${word.ukrainian}`}
+                              onClick={() => run('Deleting a word', () => deleteWord(word))}
+                            >
+                              Delete
+                            </Button>
+                          </Group>
+                        </Group>
+                      )}
+                    </Box>
+                  ))}
+                </Box>
               </Stack>
             </Tabs.Panel>
             <Tabs.Panel value="review">
