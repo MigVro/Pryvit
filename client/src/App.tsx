@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Alert, Button, Container, Group, Stack, Table, Tabs, Text, TextInput, Title } from '@mantine/core'
-import { InteractionRequiredAuthError, type AuthenticationResult } from '@azure/msal-browser'
+import { InteractionRequiredAuthError } from '@azure/msal-browser'
 import { AuthenticatedTemplate, UnauthenticatedTemplate, useMsal } from '@azure/msal-react'
 import Review from './Review.tsx'
 
@@ -28,8 +28,8 @@ export default function App() {
   // undefined until the list has loaded.
   const [words, setWords] = useState<Word[]>()
   const [tab, setTab] = useState<string | null>('review')
-  // The words list and the review load together; a second popup while one is open would fail.
-  const popup = useRef<Promise<AuthenticationResult>>(undefined)
+  // The words list and the review load together; a second sign-in redirect while one is starting would fail.
+  const redirecting = useRef<Promise<void>>(undefined)
   const [ukrainian, setUkrainian] = useState('')
   const [translation, setTranslation] = useState('')
   const [error, setError] = useState<string>()
@@ -39,11 +39,18 @@ export default function App() {
 
   async function callApi(path: string, method = 'GET', body?: unknown) {
     const request = { scopes: apiScopes, account }
-    const token = await instance.acquireTokenSilent(request).catch((e) => {
-      if (e instanceof InteractionRequiredAuthError) {
-        return (popup.current ??= instance.acquireTokenPopup(request).finally(() => (popup.current = undefined)))
+    const redirectUri = `${window.location.origin}/redirect.html`
+    const token = await instance.acquireTokenSilent({ ...request, redirectUri }).catch(async (e) => {
+      if (!(e instanceof InteractionRequiredAuthError)) {
+        throw e
       }
-      throw e
+      redirecting.current ??= instance.acquireTokenRedirect(request).catch((redirectError) => {
+        redirecting.current = undefined
+        throw redirectError
+      })
+      await redirecting.current
+      // The page is leaving for sign-in, so this call never continues.
+      return new Promise<never>(() => {})
     })
     return fetch(`${import.meta.env.VITE_API_URL}${path}`, {
       method,

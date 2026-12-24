@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [react()],
   build: {
     rolldownOptions: {
+      input: ['index.html', 'redirect.html'],
       output: {
         codeSplitting: {
           groups: [
