@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Alert, Button, Container, Group, Stack, Table, Tabs, Text, TextInput, Title } from '@mantine/core'
-import { InteractionRequiredAuthError } from '@azure/msal-browser'
+import { InteractionRequiredAuthError, type AuthenticationResult } from '@azure/msal-browser'
 import { AuthenticatedTemplate, UnauthenticatedTemplate, useMsal } from '@azure/msal-react'
 import Review from './Review.tsx'
 
@@ -25,7 +25,11 @@ const pollAttempts = 30
 export default function App() {
   const { instance, accounts } = useMsal()
   const account = accounts[0]
-  const [words, setWords] = useState<Word[]>([])
+  // undefined until the list has loaded.
+  const [words, setWords] = useState<Word[]>()
+  const [tab, setTab] = useState<string | null>('review')
+  // The words list and the review load together; a second popup while one is open would fail.
+  const popup = useRef<Promise<AuthenticationResult>>(undefined)
   const [ukrainian, setUkrainian] = useState('')
   const [translation, setTranslation] = useState('')
   const [error, setError] = useState<string>()
@@ -37,7 +41,7 @@ export default function App() {
     const request = { scopes: apiScopes, account }
     const token = await instance.acquireTokenSilent(request).catch((e) => {
       if (e instanceof InteractionRequiredAuthError) {
-        return instance.acquireTokenPopup(request)
+        return (popup.current ??= instance.acquireTokenPopup(request).finally(() => (popup.current = undefined)))
       }
       throw e
     })
@@ -185,28 +189,39 @@ export default function App() {
   return (
     <Container py="xl">
       <Stack>
-        <Title>Pryvit</Title>
+        <Group justify="space-between">
+          <Title>Pryvit</Title>
+          <AuthenticatedTemplate>
+            <Group gap="xs">
+              <Text size="sm" c="dimmed">
+                {account?.name ?? account?.username}
+              </Text>
+              <Button variant="subtle" size="compact-sm" onClick={() => instance.logoutRedirect()}>
+                Sign out
+              </Button>
+            </Group>
+          </AuthenticatedTemplate>
+        </Group>
         {error && (
           <Alert color="red" pos="sticky" top={8} style={{ zIndex: 10 }}>
             {error}
           </Alert>
         )}
         <UnauthenticatedTemplate>
-          <Button onClick={() => instance.loginRedirect({ scopes: apiScopes })}>Sign in</Button>
+          <Stack align="center" py="xl">
+            <Text lang="uk" ff="heading" fz="clamp(2.75rem, 12vw, 4.75rem)" lh={1.15}>
+              Привіт
+            </Text>
+            <Text ta="center">Learn Ukrainian words with audio and spaced repetition.</Text>
+            <Button onClick={() => instance.loginRedirect({ scopes: apiScopes })}>Sign in</Button>
+          </Stack>
         </UnauthenticatedTemplate>
         <AuthenticatedTemplate>
-          <Text>Signed in as {account?.name ?? account?.username}</Text>
-          <Group>
-            <Button variant="default" onClick={() => instance.logoutRedirect()}>
-              Sign out
-            </Button>
-          </Group>
-
           {/* Unmounting the hidden tab makes Review fetch the due words each time it's opened. */}
-          <Tabs defaultValue="words" keepMounted={false}>
+          <Tabs value={tab} onChange={setTab} keepMounted={false}>
             <Tabs.List mb="md">
-              <Tabs.Tab value="words">Words</Tabs.Tab>
               <Tabs.Tab value="review">Review</Tabs.Tab>
+              <Tabs.Tab value="words">Words</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="words">
               <Stack>
@@ -240,7 +255,7 @@ export default function App() {
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
-                    {words.map((word) =>
+                    {words?.map((word) =>
                       editing?.id === word.id ? (
                         <Table.Tr key={word.id}>
                           <Table.Td>
