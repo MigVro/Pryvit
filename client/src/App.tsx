@@ -345,7 +345,13 @@ export default function App() {
               </Stack>
             </Tabs.Panel>
             <Tabs.Panel value="review">
-              <Review callApi={callApi} playAudio={playAudio} run={run} />
+              <Review
+                callApi={callApi}
+                playAudio={playAudio}
+                run={run}
+                hasWords={words && words.length > 0}
+                onAddWords={() => setTab('words')}
+              />
             </Tabs.Panel>
           </Tabs>
         </AuthenticatedTemplate>

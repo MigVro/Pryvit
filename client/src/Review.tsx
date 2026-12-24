@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
-import { Button, Group, Paper, SegmentedControl, Stack, Text, TextInput } from '@mantine/core'
+import { Button, Group, SegmentedControl, Stack, Text, TextInput } from '@mantine/core'
 import type { Word } from './App.tsx'
 
 type Props = {
   callApi: (path: string, method?: string, body?: unknown) => Promise<Response>
   playAudio: (word: Word, source?: 'audio' | 'sentence-audio') => Promise<void>
   run: (description: string, action: () => Promise<void>) => Promise<void>
+  // undefined while the word list loads.
+  hasWords: boolean | undefined
+  onAddWords: () => void
 }
 
 // Ignores what a learner shouldn't be marked down for: case, stress marks, outer punctuation and apostrophe variants.
@@ -24,7 +27,7 @@ function normalize(text: string) {
 
 const directionKey = 'reviewDirection'
 
-export default function Review({ callApi, playAudio, run }: Props) {
+export default function Review({ callApi, playAudio, run, hasWords, onAddWords }: Props) {
   // undefined while loading; the first card is the one being asked.
   const [cards, setCards] = useState<Word[]>()
   const [shown, setShown] = useState(false)
@@ -86,7 +89,15 @@ export default function Review({ callApi, playAudio, run }: Props) {
   }
   const word = cards[0]
   if (!word) {
-    return <Text>Nothing to review right now.</Text>
+    if (hasWords === false) {
+      return (
+        <Stack align="center">
+          <Text>No words yet.</Text>
+          <Button onClick={onAddWords}>Add words</Button>
+        </Stack>
+      )
+    }
+    return <Text ta="center">Nothing to review right now. New and due words appear here.</Text>
   }
 
   const correct = normalize(typed) === normalize(word.ukrainian)
@@ -102,100 +113,109 @@ export default function Review({ callApi, playAudio, run }: Props) {
   )
 
   return (
-    <Paper withBorder p="xl">
-      <Stack align="center">
-        <SegmentedControl
-          data={[
-            { value: 'forward', label: 'Ukrainian → English' },
-            { value: 'reverse', label: 'English → Ukrainian' },
-          ]}
-          value={reverse ? 'reverse' : 'forward'}
-          onChange={(value) => {
-            setReverse(value === 'reverse')
-            localStorage.setItem(directionKey, value)
-            setShown(false)
-            setTyped('')
-          }}
-        />
-        <Text size="xl" fw={700} lang={reverse ? 'en' : 'uk'}>
-          {reverse ? word.translation : word.ukrainian}
-        </Text>
-        {!reverse && playButton}
-        {!shown &&
-          (reverse ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (typed.trim()) {
-                  setShown(true)
-                }
-              }}
-            >
-              <Group>
-                <TextInput
-                  key={word.id}
-                  aria-label="Ukrainian word"
-                  placeholder="Type it in Ukrainian"
-                  lang="uk"
-                  autoFocus
-                  autoComplete="off"
-                  value={typed}
-                  onChange={(e) => setTyped(e.currentTarget.value)}
-                />
-                <Button type="submit">Check</Button>
-              </Group>
-            </form>
-          ) : (
-            <Button onClick={() => setShown(true)}>Show translation</Button>
-          ))}
-        {shown && (
-          <>
-            {reverse ? (
-              <>
-                <Text c={correct ? 'green' : 'red'} role="status">
-                  {correct ? 'Correct' : `Wrong, you typed: ${typed}`}
-                </Text>
-                <Text size="lg" lang="uk">
-                  {word.ukrainian}
-                </Text>
-                {playButton}
-              </>
-            ) : (
-              <Text size="lg">{word.translation}</Text>
-            )}
-            {word.sentence && (
-              <Stack align="center" gap={4}>
-                <Text lang="uk" ta="center">
-                  {word.sentence}
-                </Text>
-                <Text c="dimmed" ta="center">
-                  {word.sentenceTranslation}
-                </Text>
-                {word.hasSentenceAudio && (
-                  <Button variant="subtle" onClick={() => run('Playing audio', () => playAudio(word, 'sentence-audio'))}>
-                    Play sentence
-                  </Button>
-                )}
-              </Stack>
-            )}
+    <Stack align="center">
+      <SegmentedControl
+        data={[
+          { value: 'forward', label: 'Ukrainian → English' },
+          { value: 'reverse', label: 'English → Ukrainian' },
+        ]}
+        value={reverse ? 'reverse' : 'forward'}
+        onChange={(value) => {
+          setReverse(value === 'reverse')
+          localStorage.setItem(directionKey, value)
+          setShown(false)
+          setTyped('')
+        }}
+      />
+      <Text size="sm" c="dimmed">
+        {cards.length} left in this round
+      </Text>
+      {reverse && shown && <Text c="dimmed">{word.translation}</Text>}
+      <Text
+        ff="heading"
+        fz="clamp(2.75rem, 12vw, 4.75rem)"
+        lh={1.15}
+        ta="center"
+        maw="100%"
+        style={{ overflowWrap: 'anywhere' }}
+        lang={reverse && !shown ? 'en' : 'uk'}
+      >
+        {reverse && !shown ? word.translation : word.ukrainian}
+      </Text>
+      {!reverse && playButton}
+      {!shown &&
+        (reverse ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (typed.trim()) {
+                setShown(true)
+              }
+            }}
+          >
             <Group>
-              {!reverse ? (
-                <>
-                  {gradeButton('Knew it', 'green', true)}
-                  {gradeButton("Didn't", 'red', false)}
-                </>
-              ) : correct ? (
-                gradeButton('Next', 'green', true, true)
-              ) : (
-                <>
-                  {gradeButton('Next', 'red', false, true)}
-                  {gradeButton('I was right', 'gray', true)}
-                </>
-              )}
+              <TextInput
+                key={word.id}
+                aria-label="Ukrainian word"
+                placeholder="Type it in Ukrainian"
+                lang="uk"
+                autoFocus
+                autoComplete="off"
+                value={typed}
+                onChange={(e) => setTyped(e.currentTarget.value)}
+              />
+              <Button type="submit">Check</Button>
             </Group>
-          </>
-        )}
-      </Stack>
-    </Paper>
+          </form>
+        ) : (
+          <Button key={word.id} autoFocus onClick={() => setShown(true)}>
+            Show translation
+          </Button>
+        ))}
+      {shown && (
+        <>
+          {reverse ? (
+            <>
+              <Text c={correct ? 'green' : 'red'} role="status">
+                {correct ? 'Correct' : `Wrong, you typed: ${typed}`}
+              </Text>
+              {playButton}
+            </>
+          ) : (
+            <Text size="lg">{word.translation}</Text>
+          )}
+          {word.sentence && (
+            <Stack align="center" gap={4}>
+              <Text lang="uk" ta="center" ff="heading" size="xl">
+                {word.sentence}
+              </Text>
+              <Text c="dimmed" ta="center">
+                {word.sentenceTranslation}
+              </Text>
+              {word.hasSentenceAudio && (
+                <Button variant="subtle" onClick={() => run('Playing audio', () => playAudio(word, 'sentence-audio'))}>
+                  Play sentence
+                </Button>
+              )}
+            </Stack>
+          )}
+          <Group>
+            {!reverse ? (
+              <>
+                {gradeButton('Knew it', 'green', true)}
+                {gradeButton("Didn't", 'red', false)}
+              </>
+            ) : correct ? (
+              gradeButton('Next, counts as right', 'green', true, true)
+            ) : (
+              <>
+                {gradeButton('Next, counts as wrong', 'red', false, true)}
+                {gradeButton('I was right', 'gray', true)}
+              </>
+            )}
+          </Group>
+        </>
+      )}
+    </Stack>
   )
 }
