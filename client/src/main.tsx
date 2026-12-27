@@ -52,6 +52,10 @@ msal
               light: {
                 '--mantine-color-dimmed': '#4A5462',
                 '--mantine-color-placeholder': '#4A5462',
+                // Shade 9, Mantine's hover, is the fill colour itself.
+                '--mantine-color-plum-filled-hover': '#4A226D',
+                '--mantine-color-green-filled-hover': '#196232',
+                '--mantine-color-red-filled-hover': '#8F1E18',
               },
               dark: {
                 '--mantine-color-dimmed': '#A8A8A8',
