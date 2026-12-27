@@ -100,7 +100,20 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
         </Stack>
       )
     }
-    return <Text ta="center">Nothing to review right now. New and due words appear here.</Text>
+    return (
+      <Stack align="center">
+        <Text ta="center">Nothing to review right now. New and due words appear here.</Text>
+        <Button
+          variant="default"
+          onClick={() => {
+            setCards(undefined)
+            void run('Loading the review', loadDue)
+          }}
+        >
+          Check again
+        </Button>
+      </Stack>
+    )
   }
 
   const correct = normalize(typed) === normalize(word.ukrainian)
