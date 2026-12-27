@@ -239,7 +239,7 @@ export default function App() {
               onChange={(value) => setColorScheme(value as MantineColorScheme)}
             />
             <AuthenticatedTemplate>
-              <Text size="sm" c="dimmed">
+              <Text size="sm" c="dimmed" visibleFrom="xs">
                 {account?.name ?? account?.username}
               </Text>
               <Button variant="subtle" size="compact-sm" onClick={() => instance.logoutRedirect()}>
