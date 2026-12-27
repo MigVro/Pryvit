@@ -35,6 +35,8 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
   // Reverse: the translation is shown and the Ukrainian is typed.
   const [reverse, setReverse] = useState(() => localStorage.getItem(directionKey) === 'reverse')
   const [typed, setTyped] = useState('')
+  // Off after a direction switch, so focus stays on the switch until the next card.
+  const [focusPrompt, setFocusPrompt] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
 
   async function loadDue() {
@@ -61,6 +63,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
       const rest = cards!.slice(1)
       setShown(false)
       setTyped('')
+      setFocusPrompt(true)
       setCards(rest.length > 0 ? rest : undefined)
       // Asking again at the end brings back the words that weren't known, and the next batch.
       if (rest.length === 0) {
@@ -125,6 +128,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
           localStorage.setItem(directionKey, value)
           setShown(false)
           setTyped('')
+          setFocusPrompt(false)
         }}
       />
       <Text size="sm" c="dimmed">
@@ -163,7 +167,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
                 aria-label="Ukrainian word"
                 placeholder="Type it in Ukrainian"
                 lang="uk"
-                autoFocus
+                autoFocus={focusPrompt}
                 autoComplete="off"
                 value={typed}
                 onChange={(e) => setTyped(e.currentTarget.value)}
@@ -172,7 +176,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
             </Group>
           </form>
         ) : (
-          <Button key={word.id} autoFocus onClick={() => setShown(true)}>
+          <Button key={word.id} autoFocus={focusPrompt} onClick={() => setShown(true)}>
             Show translation
           </Button>
         ))}
