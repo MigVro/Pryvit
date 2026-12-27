@@ -42,6 +42,7 @@ export default function App() {
   const { colorScheme, setColorScheme } = useMantineColorScheme()
   // undefined until the list has loaded.
   const [words, setWords] = useState<Word[]>()
+  const [loadFailed, setLoadFailed] = useState(false)
   const [tab, setTab] = useState<string | null>('review')
   // The words list and the review load together; a second sign-in redirect while one is starting would fail.
   const redirecting = useRef<Promise<void>>(undefined)
@@ -92,13 +93,19 @@ export default function App() {
   }
 
   async function loadWords() {
-    const response = await callApi('/words')
-    if (!response.ok) {
-      throw new Error(`Loading words failed: API returned ${response.status}`)
+    setLoadFailed(false)
+    try {
+      const response = await callApi('/words')
+      if (!response.ok) {
+        throw new Error(`Loading words failed: API returned ${response.status}`)
+      }
+      const list: Word[] = await response.json()
+      setWords(list)
+      return list
+    } catch (e) {
+      setLoadFailed(true)
+      throw e
     }
-    const list: Word[] = await response.json()
-    setWords(list)
-    return list
   }
 
   async function addWord() {
@@ -283,6 +290,12 @@ export default function App() {
                     </Button>
                   </Group>
                 </form>
+
+                {words === undefined && loadFailed && (
+                  <Group>
+                    <Button onClick={() => run('Loading words', async () => void (await loadWords()))}>Try again</Button>
+                  </Group>
+                )}
 
                 <Box component="ul" m={0} p={0} style={{ listStyle: 'none' }}>
                   {words?.map((word) => (
