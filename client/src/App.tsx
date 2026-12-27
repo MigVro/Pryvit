@@ -14,7 +14,7 @@ import {
   useMantineColorScheme,
   type MantineColorScheme,
 } from '@mantine/core'
-import { InteractionRequiredAuthError } from '@azure/msal-browser'
+import { BrowserAuthError, InteractionRequiredAuthError } from '@azure/msal-browser'
 import { AuthenticatedTemplate, UnauthenticatedTemplate, useMsal } from '@azure/msal-react'
 import Review from './Review.tsx'
 
@@ -61,6 +61,10 @@ export default function App() {
       }
       redirecting.current ??= instance.acquireTokenRedirect(request).catch((redirectError) => {
         redirecting.current = undefined
+        // Back from the sign-in page cancels the redirect.
+        if (redirectError instanceof BrowserAuthError && redirectError.errorCode === 'user_cancelled') {
+          throw new Error('Sign-in was cancelled.', { cause: redirectError })
+        }
         throw redirectError
       })
       await redirecting.current
