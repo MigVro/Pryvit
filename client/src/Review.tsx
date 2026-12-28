@@ -15,14 +15,15 @@ type Props = {
 const directionKey = 'reviewDirection'
 
 export default function Review({ callApi, playAudio, run, hasWords, onAddWords }: Props) {
-  // undefined while loading; the first card is the one being asked.
+  // undefined while loading; the words not yet graded in this round.
   const [cards, setCards] = useState<Word[]>()
+  const [index, setIndex] = useState(0)
   const [shown, setShown] = useState(false)
   const [saving, setSaving] = useState(false)
   // Reverse: the translation is shown and the Ukrainian is typed.
   const [reverse, setReverse] = useState(() => localStorage.getItem(directionKey) === 'reverse')
   const [typed, setTyped] = useState('')
-  // Off after a direction switch, so focus stays on the switch until the next card.
+  // Off after a direction switch or Previous/Next, so focus stays on that control until a card is graded.
   const [focusPrompt, setFocusPrompt] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
 
@@ -34,6 +35,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
         throw new Error(`Loading the review failed: API returned ${response.status}`)
       }
       setCards(await response.json())
+      setIndex(0)
     } catch (e) {
       setLoadFailed(true)
       throw e
@@ -47,7 +49,9 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
       if (!response.ok) {
         throw new Error(`Saving the answer failed: API returned ${response.status}`)
       }
-      const rest = cards!.slice(1)
+      const rest = cards!.filter((card) => card.id !== word.id)
+      // The next card moves into this place; after the last one, back to the first skipped.
+      setIndex(index < rest.length ? index : 0)
       setShown(false)
       setTyped('')
       setFocusPrompt(true)
@@ -60,6 +64,13 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
       // Buttons stay disabled until the save is done, so a double click can't move a word up two boxes.
       setSaving(false)
     }
+  }
+
+  function move(step: number) {
+    setIndex(index + step)
+    setShown(false)
+    setTyped('')
+    setFocusPrompt(false)
   }
 
   useEffect(() => {
@@ -77,7 +88,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
     }
     return <Text>Loading…</Text>
   }
-  const word = cards[0]
+  const word = cards[index]
   if (!word) {
     if (hasWords === false) {
       return (
@@ -131,9 +142,17 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
           setFocusPrompt(false)
         }}
       />
-      <Text size="sm" c="dimmed">
-        {cards.length} left in this round
-      </Text>
+      <Group>
+        <Button variant="subtle" size="compact-sm" disabled={saving || index === 0} onClick={() => move(-1)}>
+          Previous
+        </Button>
+        <Text size="sm" c="dimmed">
+          {cards.length} left in this round
+        </Text>
+        <Button variant="subtle" size="compact-sm" disabled={saving || index === cards.length - 1} onClick={() => move(1)}>
+          Next
+        </Button>
+      </Group>
       {reverse && shown && (
         <Text c="dimmed" ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
           {word.translation}
