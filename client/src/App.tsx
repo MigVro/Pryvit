@@ -397,6 +397,16 @@ export default function App() {
                                 Play
                               </Button>
                             )}
+                            {word.hasSentenceAudio && (
+                              <Button
+                                size="compact-sm"
+                                variant="subtle"
+                                aria-label={`Play sentence for ${word.ukrainian}`}
+                                onClick={() => run('Playing audio', () => playAudio(word, 'sentence-audio'))}
+                              >
+                                Sentence
+                              </Button>
+                            )}
                             <Button
                               size="compact-sm"
                               variant="subtle"
