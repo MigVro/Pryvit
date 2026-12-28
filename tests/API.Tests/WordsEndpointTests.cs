@@ -28,6 +28,20 @@ public class WordsEndpointTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Add_KeepsTheSourceSentenceUnlessTooLong()
+    {
+        var client = ClientForNewUser();
+
+        await client.PostAsJsonAsync("/words", new AddWordRequest("гай", null, " Тут гай. "));
+        var response = await client.PostAsJsonAsync("/words",
+            new AddWordRequest("яр", null, new string('а', Word.MaxSentenceLength + 1)));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var words = await client.GetFromJsonAsync<List<WordResponse>>("/words");
+        Assert.Equal([null, "Тут гай."], words!.Select(w => w.Sentence));
+    }
+
+    [Fact]
     public async Task List_ShowsOnlyOwnWords()
     {
         await ClientForNewUser().PostAsJsonAsync("/words", new AddWordRequest("дім", null));

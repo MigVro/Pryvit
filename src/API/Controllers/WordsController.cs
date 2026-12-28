@@ -13,7 +13,13 @@ public class WordsController(
 {
     private const int ReviewSessionSize = 20;
 
+    // Sentence is where the user found the word. It has no length limit here: a too long one is dropped, not refused.
     public record AddWordRequest(
+        [Required, MaxLength(Word.MaxTextLength)] string Ukrainian,
+        [MaxLength(Word.MaxTextLength)] string? Translation,
+        string? Sentence = null);
+
+    public record EditWordRequest(
         [Required, MaxLength(Word.MaxTextLength)] string Ukrainian,
         [MaxLength(Word.MaxTextLength)] string? Translation);
 
@@ -50,11 +56,19 @@ public class WordsController(
     [HttpPost]
     public async Task<IActionResult> Add(AddWordRequest request, CancellationToken cancellationToken)
     {
+        var sentence = string.IsNullOrWhiteSpace(request.Sentence) ? null : request.Sentence.Trim();
+        if (sentence?.Length > Word.MaxSentenceLength)
+        {
+            logger.LogInformation("Source sentence of {Length} chars is too long; one will be generated", sentence.Length);
+            sentence = null;
+        }
+
         var word = new Word
         {
             OwnerId = OwnerId,
             Ukrainian = request.Ukrainian.Trim(),
             Translation = string.IsNullOrWhiteSpace(request.Translation) ? null : request.Translation.Trim(),
+            Sentence = sentence,
             CreatedAt = clock.GetUtcNow().UtcDateTime,
         };
 
@@ -70,7 +84,7 @@ public class WordsController(
     }
 
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Edit(int id, AddWordRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Edit(int id, EditWordRequest request, CancellationToken cancellationToken)
     {
         var word = await words.GetAsync(id, cancellationToken);
         if (word is null || word.OwnerId != OwnerId)
