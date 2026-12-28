@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Box, Stack, Text, Textarea, UnstyledButton } from '@mantine/core'
 import type { Word } from './App.tsx'
+import { normalize } from './normalize.ts'
 
 type Props = {
   text: string
@@ -16,12 +17,12 @@ const wordPattern = /[\p{L}\p{M}]+(?:['’‘ʼ`-][\p{L}\p{M}]+)*/gu
 const sentences = new Intl.Segmenter('uk', { granularity: 'sentence' })
 
 export default function Read({ text, onTextChange, words, addWord, run }: Props) {
-  // Lowercased words whose add is in flight.
+  // Normalized words whose add is in flight.
   const [adding, setAdding] = useState<string[]>([])
-  const known = new Set(words?.map((word) => word.ukrainian.toLocaleLowerCase('uk')))
+  const known = new Set(words?.map((word) => normalize(word.ukrainian)))
 
   async function add(word: string, sentence: string | null) {
-    const key = word.toLocaleLowerCase('uk')
+    const key = normalize(word)
     setAdding((current) => [...current, key])
     try {
       await addWord(word, sentence)
@@ -54,14 +55,14 @@ export default function Read({ text, onTextChange, words, addWord, run }: Props)
                 const before = segment.slice(end, match.index)
                 end = match.index + match[0].length
                 const [found] = match
-                const lower = found.toLocaleLowerCase('uk')
+                const key = normalize(found)
                 // The capital that only starts the sentence is dropped; all-caps words keep theirs.
                 const rest = found.slice(1)
-                const word = i === 0 && rest === rest.toLocaleLowerCase('uk') ? lower : found
+                const word = i === 0 && rest === rest.toLocaleLowerCase('uk') ? found.toLocaleLowerCase('uk') : found
                 return (
                   <span key={match.index}>
                     {before}
-                    {known.has(lower) ? (
+                    {known.has(key) ? (
                       <Text span inherit c="dimmed">
                         {found}
                       </Text>
@@ -69,8 +70,8 @@ export default function Read({ text, onTextChange, words, addWord, run }: Props)
                       <UnstyledButton
                         fz="inherit"
                         lh="inherit"
-                        disabled={adding.includes(lower)}
-                        opacity={adding.includes(lower) ? 0.5 : 1}
+                        disabled={adding.includes(key)}
+                        opacity={adding.includes(key) ? 0.5 : 1}
                         aria-label={`Add ${word}`}
                         style={{ textDecoration: 'underline dotted', textUnderlineOffset: 4 }}
                         onClick={() => run('Adding a word', () => add(word, source))}

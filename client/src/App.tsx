@@ -158,8 +158,10 @@ export default function App() {
     try {
       while (pending.size > 0 && attemptsLeft.current-- > 0) {
         await new Promise((resolve) => setTimeout(resolve, pollIntervalMs))
+        // A word added while the list loads isn't in it yet, so only check the ones waiting before.
+        const waitingFor = [...pending]
         const list = await loadWords()
-        for (const waiting of pending) {
+        for (const waiting of waitingFor) {
           const word = list.find((w) => w.id === waiting)
           if (!word || word.isProcessed) {
             pending.delete(waiting)
