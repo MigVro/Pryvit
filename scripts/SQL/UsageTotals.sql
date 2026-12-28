@@ -13,5 +13,6 @@ FROM [Subscriptions].[dbo].[DailyCost];
 
 SELECT TOP (10) *
 FROM dbo.DailyCost
+WHERE Cost <> 0.00
 ORDER BY RetrievedAtUtc DESC,
 	UsageDate DESC
