@@ -10,7 +10,7 @@ Ideas to make Pryvit more effective. Suggested order: 1, 3, 2.
 ## More effective (medium)
 
 3. **Example sentence per word, with audio** (2026-12-20). The Worker asks an LLM for a short sentence while processing the word. Needs cost limits and handling of bad output. Adds a paid service (cost not checked). Done and verified live 2026-12-20.
-4. **Paste a text, pick the words** (2026-12-20). Add the unknown words from a pasted text and keep the source sentence. Could replace the CSV CLI. Built 2026-12-28; not deployed or tried in a browser.
+4. **Paste a text, pick the words** (2026-12-20). Add the unknown words from a pasted text and keep the source sentence. Could replace the CSV CLI. Built and deployed 2026-12-28.
 
 ## Smaller
 
@@ -32,3 +32,4 @@ Ideas to make Pryvit more effective. Suggested order: 1, 3, 2.
 ## Later
 
 13. **Practise the demo** (2026-12-27). Not before the app is much further along.
+14. **Check quick taps on the Read tab** (2026-12-28). Tap about 12 words quickly on the live site: all should finish and `words-poison` should stay empty. Speech F0 throttling is untested.
