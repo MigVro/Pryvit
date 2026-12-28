@@ -47,6 +47,8 @@ Adding a word:
 3. The worker fills in the translation, unless you typed one, and generates the audio. Running it twice for the same word is safe.
 4. A message that keeps failing moves to the `words-poison` queue after five attempts.
 
+On the Read tab you paste a Ukrainian text and tap the words you don't know; each is added with the sentence it came from.
+
 Reviews use Leitner spaced repetition: a known word comes back after 1, 2, 4, 8, 16 and then 32 days.
 
 ## Stack and design

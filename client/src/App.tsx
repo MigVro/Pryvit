@@ -16,6 +16,7 @@ import {
 } from '@mantine/core'
 import { BrowserAuthError, InteractionRequiredAuthError } from '@azure/msal-browser'
 import { AuthenticatedTemplate, UnauthenticatedTemplate, useMsal } from '@azure/msal-react'
+import Read from './Read.tsx'
 import Review from './Review.tsx'
 
 const apiScopes = [import.meta.env.VITE_API_SCOPE]
@@ -50,6 +51,11 @@ export default function App() {
   const [translation, setTranslation] = useState('')
   const [error, setError] = useState<string>()
   const [adding, setAdding] = useState(false)
+  // Held here so the Read tab keeps its text while another tab is open.
+  const [readText, setReadText] = useState('')
+  // Added words the worker hasn't finished; one polling loop serves them all.
+  const unprocessed = useRef(new Set<number>())
+  const attemptsLeft = useRef(0)
   // The row being edited, holding the typed values.
   const [editing, setEditing] = useState<{ id: number; ukrainian: string; translation: string }>()
 
@@ -108,37 +114,64 @@ export default function App() {
     }
   }
 
+  async function postWord(ukrainian: string, translation: string | null, sentence: string | null) {
+    const response = await callApi('/words', 'POST', { ukrainian, translation, sentence })
+    if (response.status === 409) {
+      throw new Error(`"${ukrainian.trim()}" is already in your list.`)
+    }
+    if (!response.ok) {
+      throw new Error(`Adding the word failed: API returned ${response.status}`)
+    }
+    const added: Word = await response.json()
+    return added
+  }
+
   async function addWord() {
     let added: Word
     setAdding(true)
     // Cleared before polling, so the next word can be added while this one is processed.
     try {
-      const response = await callApi('/words', 'POST', { ukrainian, translation: translation || null })
-      if (response.status === 409) {
-        throw new Error(`"${ukrainian.trim()}" is already in your list.`)
-      }
-      if (!response.ok) {
-        throw new Error(`Adding the word failed: API returned ${response.status}`)
-      }
-      added = await response.json()
+      added = await postWord(ukrainian, translation || null, null)
       setUkrainian('')
       setTranslation('')
     } finally {
       setAdding(false)
     }
     await loadWords()
-    await waitForProcessing(added.id)
+    void run('Loading words', () => waitForProcessing(added.id))
+  }
+
+  async function addReadWord(word: string, sentence: string | null) {
+    const added = await postWord(word, null, sentence)
+    await loadWords()
+    void run('Loading words', () => waitForProcessing(added.id))
   }
 
   async function waitForProcessing(id: number) {
-    for (let attempt = 0; attempt < pollAttempts; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, pollIntervalMs))
-      const word = (await loadWords()).find((w) => w.id === id)
-      if (!word || word.isProcessed) {
-        return
-      }
+    const pending = unprocessed.current
+    const polling = pending.size > 0
+    pending.add(id)
+    attemptsLeft.current = pollAttempts
+    if (polling) {
+      return
     }
-    console.warn(`Word ${id} is not fully processed after ${pollAttempts} checks; stopped polling`)
+    try {
+      while (pending.size > 0 && attemptsLeft.current-- > 0) {
+        await new Promise((resolve) => setTimeout(resolve, pollIntervalMs))
+        const list = await loadWords()
+        for (const waiting of pending) {
+          const word = list.find((w) => w.id === waiting)
+          if (!word || word.isProcessed) {
+            pending.delete(waiting)
+          }
+        }
+      }
+      if (pending.size > 0) {
+        console.warn(`Words ${[...pending].join(', ')} are not fully processed after ${pollAttempts} checks; stopped polling`)
+      }
+    } finally {
+      pending.clear()
+    }
   }
 
   async function saveEdit() {
@@ -268,6 +301,7 @@ export default function App() {
             <Tabs.List mb="md">
               <Tabs.Tab value="review">Review</Tabs.Tab>
               <Tabs.Tab value="words">Words</Tabs.Tab>
+              <Tabs.Tab value="read">Read</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="words">
               <Stack>
@@ -391,6 +425,9 @@ export default function App() {
                   ))}
                 </Box>
               </Stack>
+            </Tabs.Panel>
+            <Tabs.Panel value="read">
+              <Read text={readText} onTextChange={setReadText} words={words} addWord={addReadWord} run={run} />
             </Tabs.Panel>
             <Tabs.Panel value="review">
               <Review
