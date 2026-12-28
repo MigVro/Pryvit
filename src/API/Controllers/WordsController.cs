@@ -96,7 +96,8 @@ public class WordsController(
         logger.LogInformation("Word {WordId} edited", word.Id);
 
         // Also retries a word whose earlier processing failed.
-        if (word.Translation is null || word.AudioBlobName is null || word.SentenceAudioBlobName is null)
+        if (word.Translation is null || word.AudioBlobName is null || word.SentenceTranslation is null
+            || word.SentenceAudioBlobName is null)
         {
             await TryEnqueueAsync(word.Id, cancellationToken);
         }

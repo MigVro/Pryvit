@@ -60,6 +60,19 @@ public class WordProcessorTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task SentenceTheWordCameWith_IsKeptTranslatedAndVoiced()
+    {
+        var word = await AddWordAsync("луг", translation: "meadow", sentence: "Тут луг.");
+
+        var translator = await ProcessAsync(word.Id, "A meadow is here.", new(new("Інше речення.", "Another one.")));
+
+        Assert.Equal(["Тут луг."], translator.Translated);
+        var saved = await GetAsync(word.Id);
+        Assert.Equal(("Тут луг.", "A meadow is here."), (saved!.Sentence, saved.SentenceTranslation));
+        Assert.Equal($"{word.Id}-sentence.mp3", saved.SentenceAudioBlobName);
+    }
+
+    [Fact]
     public async Task TooLongSentence_IsSkippedAndTheRestIsKept()
     {
         var word = await AddWordAsync("ліс", translation: "forest");
@@ -114,10 +127,10 @@ public class WordProcessorTests(ApiFactory factory)
         Assert.Equal(UpdateResult.NotFound, await words.UpdateAsync(stale, false, CancellationToken.None));
     }
 
-    private async Task<Word> AddWordAsync(string ukrainian, string? translation)
+    private async Task<Word> AddWordAsync(string ukrainian, string? translation, string? sentence = null)
     {
         using var scope = factory.Services.CreateScope();
-        var word = new Word { OwnerId = Guid.NewGuid(), Ukrainian = ukrainian, Translation = translation, CreatedAt = DateTime.UtcNow };
+        var word = new Word { OwnerId = Guid.NewGuid(), Ukrainian = ukrainian, Translation = translation, Sentence = sentence, CreatedAt = DateTime.UtcNow };
         await scope.ServiceProvider.GetRequiredService<IWordRepository>().AddAsync(word, CancellationToken.None);
         return word;
     }

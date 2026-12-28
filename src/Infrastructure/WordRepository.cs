@@ -109,6 +109,12 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
                     .SetProperty(w => w.SentenceTranslation, sentence.English),
                 cancellationToken);
 
+    public async Task SetSentenceTranslationAsync(
+        int id, string sentence, string translation, CancellationToken cancellationToken) =>
+        await db.Words
+            .Where(w => w.Id == id && w.Sentence == sentence && w.SentenceTranslation == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(w => w.SentenceTranslation, translation), cancellationToken);
+
     public async Task SetSentenceAudioAsync(
         int id, string sentence, string audioBlobName, CancellationToken cancellationToken) =>
         await db.Words

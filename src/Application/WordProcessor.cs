@@ -6,7 +6,7 @@ namespace Application;
 /// <summary>The external services that produce a word's missing content.</summary>
 public record WordGenerators(ITranslator Translator, ISpeech Speech, ISentenceGenerator Sentences);
 
-/// <summary>Fills in what a new word is missing: translation, audio and an example sentence. Safe to run twice for the same word.</summary>
+/// <summary>Fills in what a new word is missing: translation, audio and an example sentence with its translation. Safe to run twice for the same word.</summary>
 public class WordProcessor(
     IWordRepository words, WordGenerators generators, IAudioStore audio, ILogger<WordProcessor> logger)
 {
@@ -65,6 +65,21 @@ public class WordProcessor(
             await words.SetSentenceAsync(wordId, word.Ukrainian, example, cancellationToken);
             sentence = example.Ukrainian;
             logger.LogInformation("Generated sentence for word {WordId}", wordId);
+        }
+        // A sentence the word was added with has no translation yet.
+        else if (word.SentenceTranslation is null)
+        {
+            var translation = (await generators.Translator.TranslateAsync(sentence, cancellationToken)).Trim();
+            if (translation.Length is 0 or > Word.MaxSentenceLength)
+            {
+                logger.LogWarning("Sentence translation of word {WordId} is empty or too long ({Length} chars); skipped",
+                    wordId, translation.Length);
+            }
+            else
+            {
+                await words.SetSentenceTranslationAsync(wordId, sentence, translation, cancellationToken);
+                logger.LogInformation("Translated sentence of word {WordId}", wordId);
+            }
         }
 
         if (word.SentenceAudioBlobName is null)

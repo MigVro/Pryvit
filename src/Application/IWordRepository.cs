@@ -39,6 +39,9 @@ public interface IWordRepository
     /// <summary>Saves the sentence only if the word still has none and still reads <paramref name="ukrainian"/>.</summary>
     Task SetSentenceAsync(int id, string ukrainian, ExampleSentence sentence, CancellationToken cancellationToken);
 
+    /// <summary>Saves the translation only if the word's sentence still reads <paramref name="sentence"/> and has none.</summary>
+    Task SetSentenceTranslationAsync(int id, string sentence, string translation, CancellationToken cancellationToken);
+
     /// <summary>Links the audio only if the word's sentence still reads <paramref name="sentence"/>.</summary>
     Task SetSentenceAudioAsync(int id, string sentence, string audioBlobName, CancellationToken cancellationToken);
 
