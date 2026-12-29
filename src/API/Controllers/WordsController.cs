@@ -6,6 +6,7 @@ using Domain;
 
 namespace API.Controllers;
 
+// No [Authorize] needed: the fallback policy in Program.cs protects it.
 [ApiController]
 [Route("words")]
 public class WordsController(
