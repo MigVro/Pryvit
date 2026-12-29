@@ -457,5 +457,19 @@ public class WordsEndpointTests(ApiFactory factory)
         Assert.False((await client.GetFromJsonAsync<List<WordResponse>>("/words"))!.Single().IsProcessed);
     }
 
+    [Fact]
+    public async Task ApostropheVariants_AreOneWord()
+    {
+        var client = ClientForNewUser();
+        var word = await ReadAsync(await client.PostAsJsonAsync("/words", new AddWordRequest("п’ять", "five")));
+
+        var again = await client.PostAsJsonAsync("/words", new AddWordRequest("пʼять", "five"));
+
+        Assert.Equal("п'ять", word.Ukrainian);
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        // A word stored before apostrophes were unified keeps its progress and audio when saved.
+        Assert.False(new Word { Ukrainian = "п’ять" }.Edit("п'ять", "five"));
+    }
+
     private HttpClient ClientForNewUser() => factory.CreateClient(ApiFactory.CreateToken(Guid.NewGuid()));
 }

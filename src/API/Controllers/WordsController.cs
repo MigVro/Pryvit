@@ -111,7 +111,7 @@ public class WordsController(
         var word = new Word
         {
             OwnerId = OwnerId,
-            Ukrainian = request.Ukrainian.Trim(),
+            Ukrainian = Word.UnifyApostrophes(request.Ukrainian.Trim()),
             Translation = string.IsNullOrWhiteSpace(request.Translation) ? null : request.Translation.Trim(),
             Sentence = sentence,
             Groups = groups.Select(name => new WordGroup { OwnerId = OwnerId, Name = name }).ToList(),
@@ -144,7 +144,7 @@ public class WordsController(
             return GroupNameTooLong();
         }
 
-        var isNewWord = word.Edit(request.Ukrainian.Trim(),
+        var isNewWord = word.Edit(Word.UnifyApostrophes(request.Ukrainian.Trim()),
             string.IsNullOrWhiteSpace(request.Translation) ? null : request.Translation.Trim());
 
         var result = await words.UpdateAsync(word, isNewWord, cancellationToken);

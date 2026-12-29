@@ -23,11 +23,16 @@ public class Word
     public DateTime? ProcessedAt { get; set; }
     public List<WordReview> Reviews { get; set; } = [];
 
-    /// <summary>A changed word is a new one to learn: it loses its audio and sentence, and saving it drops the review progress. A change of case isn't.</summary>
+    /// <summary>Keyboards write the apostrophe in п'ять differently; words are stored with one of them.</summary>
+    public static string UnifyApostrophes(string text) =>
+        text.Replace('’', '\'').Replace('‘', '\'').Replace('ʼ', '\'').Replace('`', '\'');
+
+    /// <summary>A changed word is a new one to learn: it loses its audio and sentence, and saving it drops the review progress. A change of case or apostrophe isn't.</summary>
     /// <returns>True when it is a new word.</returns>
     public bool Edit(string ukrainian, string? translation)
     {
-        var isNewWord = !string.Equals(Ukrainian, ukrainian, StringComparison.OrdinalIgnoreCase);
+        var isNewWord = !string.Equals(
+            UnifyApostrophes(Ukrainian), UnifyApostrophes(ukrainian), StringComparison.OrdinalIgnoreCase);
         if (isNewWord)
         {
             AudioBlobName = null;
