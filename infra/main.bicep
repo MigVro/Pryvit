@@ -23,7 +23,7 @@ param apiImage string = ''
 @description('Full image name of the worker. Leave empty until its SQL user exists.')
 param workerImage string = ''
 
-param githubRepo string = 'MigVro@187547748/Pryvit@1447254846'
+param githubRepo string = 'mvrolijk@4491493/Pryvit@1447254846'
 
 // Passed at deploy time, like alertEmail: the UPN contains a personal address.
 @description('Object ID of the Entra user who administers the SQL server.')
