@@ -42,14 +42,16 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
     }
   }
 
-  async function loadDue(groupId = group) {
+  // The group and direction are passed in when they have just changed and the state is still the old one.
+  async function loadDue(groupId = group, reviewed = direction) {
     setLoadFailed(false)
     try {
-      let response = await callApi(groupId ? `/words/due?groupId=${groupId}` : '/words/due')
+      const path = `/words/due?direction=${reviewed}`
+      let response = await callApi(groupId ? `${path}&groupId=${groupId}` : path)
       // The remembered group has been deleted.
       if (response.status === 404 && groupId) {
         rememberGroup(null)
-        response = await callApi('/words/due')
+        response = await callApi(path)
       }
       if (!response.ok) {
         throw new Error(`Loading the review failed: API returned ${response.status}`)
@@ -65,7 +67,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
   async function answer(word: Word, knewIt: boolean) {
     setSaving(true)
     try {
-      const response = await callApi(`/words/${word.id}/review`, 'POST', { knewIt })
+      const response = await callApi(`/words/${word.id}/review`, 'POST', { knewIt, direction })
       if (!response.ok) {
         throw new Error(`Saving the answer failed: API returned ${response.status}`)
       }
@@ -98,22 +100,46 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Drops the round, so the cards of another group or direction are loaded.
+  function reload(groupId: string | null, reviewed: string) {
+    setCards(undefined)
+    setShown(false)
+    setTyped('')
+    setFocusPrompt(false)
+    void run('Loading the review', () => loadDue(groupId, reviewed))
+  }
+
+  // One load or save at a time, so an earlier choice's words can't arrive last.
+  const busy = saving || (cards === undefined && !loadFailed)
+
   const groupPicker = groups.length > 0 && (
     <Select
       aria-label="Group to review"
       placeholder="All words"
       clearable
-      // One load or save at a time, so an earlier group's words can't arrive last.
-      disabled={saving || (cards === undefined && !loadFailed)}
+      disabled={busy}
       data={groups.map((g) => ({ value: String(g.id), label: g.name }))}
       value={group}
       onChange={(id) => {
         rememberGroup(id)
-        setCards(undefined)
-        setShown(false)
-        setTyped('')
-        setFocusPrompt(false)
-        void run('Loading the review', () => loadDue(id))
+        reload(id, direction)
+      }}
+    />
+  )
+  const directionPicker = (
+    <SegmentedControl
+      disabled={busy}
+      data={[
+        { value: 'forward', label: 'UK → EN' },
+        { value: 'reverse', label: 'EN → UK' },
+        { value: 'listening', label: 'Listen' },
+        { value: 'fill', label: 'Fill in' },
+      ]}
+      value={direction}
+      onChange={(value) => {
+        setDirection(value)
+        localStorage.setItem(directionKey, value)
+        reload(group, value)
       }}
     />
   )
@@ -122,6 +148,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
     return (
       <Stack align="center">
         {groupPicker}
+        {directionPicker}
         {loadFailed ? (
           <Button onClick={() => run('Loading the review', () => loadDue())}>Try again</Button>
         ) : (
@@ -143,6 +170,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
     return (
       <Stack align="center">
         {groupPicker}
+        {directionPicker}
         <Text ta="center">Nothing to review right now. New and due words appear here.</Text>
         <Button
           variant="default"
@@ -182,22 +210,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
   return (
     <Stack align="center">
       {groupPicker}
-      <SegmentedControl
-        data={[
-          { value: 'forward', label: 'UK → EN' },
-          { value: 'reverse', label: 'EN → UK' },
-          { value: 'listening', label: 'Listen' },
-          { value: 'fill', label: 'Fill in' },
-        ]}
-        value={direction}
-        onChange={(value) => {
-          setDirection(value)
-          localStorage.setItem(directionKey, value)
-          setShown(false)
-          setTyped('')
-          setFocusPrompt(false)
-        }}
-      />
+      {directionPicker}
       <Group>
         <Button variant="subtle" size="compact-sm" disabled={saving || index === 0} onClick={() => move(-1)}>
           Previous
