@@ -8,6 +8,14 @@ https://thankful-dune-02056a20f.4.azurestaticapps.net
 
 Sign-up is closed: accounts are created on request. Everything scales to zero when idle, so the first request can take up to a minute.
 
+## Screenshots
+
+With sample words:
+
+![A review card with its translation and example sentence](docs/review.jpg)
+
+![The word list with groups and audio](docs/words.jpg)
+
 ## Architecture
 
 ```mermaid
