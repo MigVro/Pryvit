@@ -577,6 +577,7 @@ export default function App() {
                 playAudio={playAudio}
                 run={run}
                 hasWords={words && words.length > 0}
+                groups={allGroups}
                 onAddWords={() => setTab('words')}
               />
             </Tabs.Panel>

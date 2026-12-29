@@ -259,6 +259,20 @@ public class WordsEndpointTests(ApiFactory factory)
         Assert.Equal(["Pets"], (await owner.GetFromJsonAsync<List<WordResponse>>("/words"))!.Single().Groups);
     }
 
+    [Fact]
+    public async Task Due_CanBeLimitedToOneOfTheOwnersGroups()
+    {
+        var owner = ClientForNewUser();
+        await owner.PostAsJsonAsync("/words", new AddWordRequest("ніс", "nose", Groups: ["Body"]));
+        await owner.PostAsJsonAsync("/words", new AddWordRequest("вухо", "ear"));
+        var body = (await owner.GetFromJsonAsync<List<GroupResponse>>("/groups"))!.Single();
+        var url = $"/words/due?groupId={body.Id}";
+
+        Assert.Equal("ніс", (await owner.GetFromJsonAsync<List<WordResponse>>(url))!.Single().Ukrainian);
+        Assert.Equal(2, (await owner.GetFromJsonAsync<List<WordResponse>>("/words/due"))!.Count);
+        Assert.Equal(HttpStatusCode.NotFound, (await ClientForNewUser().GetAsync(url)).StatusCode);
+    }
+
     private static async Task<WordResponse> ReadAsync(HttpResponseMessage response) =>
         (await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<WordResponse>())!;
 

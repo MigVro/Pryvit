@@ -41,9 +41,18 @@ public class WordsController(
         (await words.ListAsync(OwnerId, cancellationToken)).Select(ToResponse);
 
     [HttpGet("due")]
-    public async Task<IEnumerable<WordResponse>> Due(CancellationToken cancellationToken) =>
-        (await words.ListDueAsync(OwnerId, clock.GetUtcNow().UtcDateTime, ReviewSessionSize, cancellationToken))
-            .Select(ToResponse);
+    public async Task<ActionResult<IEnumerable<WordResponse>>> Due(int? groupId, CancellationToken cancellationToken)
+    {
+        // A 404 tells the client that the group it remembered is gone.
+        if (groupId is not null
+            && (await words.ListGroupsAsync(OwnerId, cancellationToken)).All(g => g.Id != groupId))
+        {
+            return NotFound();
+        }
+
+        var query = new DueWordsQuery(OwnerId, clock.GetUtcNow().UtcDateTime, ReviewSessionSize, groupId);
+        return Ok((await words.ListDueAsync(query, cancellationToken)).Select(ToResponse));
+    }
 
     [HttpPost("{id:int}/review")]
     public async Task<IActionResult> Review(int id, ReviewRequest request, CancellationToken cancellationToken)

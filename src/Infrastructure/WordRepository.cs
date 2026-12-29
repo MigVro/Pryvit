@@ -18,16 +18,24 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
             .OrderByDescending(w => w.CreatedAt).ThenByDescending(w => w.Id)
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<Word>> ListDueAsync(
-        Guid ownerId, DateTime now, int limit, CancellationToken cancellationToken) =>
-        await db.Words
+    public async Task<IReadOnlyList<Word>> ListDueAsync(DueWordsQuery query, CancellationToken cancellationToken)
+    {
+        var due = db.Words
             .AsNoTracking()
             .Include(w => w.Groups)
-            .Where(w => w.OwnerId == ownerId && w.Translation != null && (w.DueAt == null || w.DueAt <= now))
+            .Where(w => w.OwnerId == query.OwnerId && w.Translation != null
+                && (w.DueAt == null || w.DueAt <= query.Now));
+        if (query.GroupId is { } groupId)
+        {
+            due = due.Where(w => w.Groups.Any(g => g.Id == groupId));
+        }
+
+        return await due
             // A new word has waited since it was added, so new words don't crowd out overdue ones.
             .OrderBy(w => w.DueAt ?? w.CreatedAt).ThenBy(w => w.Id)
-            .Take(limit)
+            .Take(query.Limit)
             .ToListAsync(cancellationToken);
+    }
 
     public async Task SetReviewAsync(Word word, CancellationToken cancellationToken) =>
         await db.Words

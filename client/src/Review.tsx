@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Group, SegmentedControl, Stack, Text, TextInput } from '@mantine/core'
+import { Button, Group, SegmentedControl, Select, Stack, Text, TextInput } from '@mantine/core'
 import type { Word } from './App.tsx'
 import { normalize } from './normalize.ts'
 
@@ -10,11 +10,15 @@ type Props = {
   // undefined while the word list loads.
   hasWords: boolean | undefined
   onAddWords: () => void
+  groups: { id: number; name: string }[]
 }
 
 const directionKey = 'reviewDirection'
+const groupKey = 'reviewGroup'
 
-export default function Review({ callApi, playAudio, run, hasWords, onAddWords }: Props) {
+export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups }: Props) {
+  // The ID of the only group to review; null reviews every word.
+  const [group, setGroup] = useState(() => localStorage.getItem(groupKey))
   // undefined while loading; the words not yet graded in this round.
   const [cards, setCards] = useState<Word[]>()
   const [index, setIndex] = useState(0)
@@ -29,10 +33,24 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
   const [focusPrompt, setFocusPrompt] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
 
-  async function loadDue() {
+  function rememberGroup(id: string | null) {
+    setGroup(id)
+    if (id) {
+      localStorage.setItem(groupKey, id)
+    } else {
+      localStorage.removeItem(groupKey)
+    }
+  }
+
+  async function loadDue(groupId = group) {
     setLoadFailed(false)
     try {
-      const response = await callApi('/words/due')
+      let response = await callApi(groupId ? `/words/due?groupId=${groupId}` : '/words/due')
+      // The remembered group has been deleted.
+      if (response.status === 404 && groupId) {
+        rememberGroup(null)
+        response = await callApi('/words/due')
+      }
       if (!response.ok) {
         throw new Error(`Loading the review failed: API returned ${response.status}`)
       }
@@ -76,19 +94,41 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
   }
 
   useEffect(() => {
-    void run('Loading the review', loadDue)
+    void run('Loading the review', () => loadDue())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const groupPicker = groups.length > 0 && (
+    <Select
+      aria-label="Group to review"
+      placeholder="All words"
+      clearable
+      // One load or save at a time, so an earlier group's words can't arrive last.
+      disabled={saving || (cards === undefined && !loadFailed)}
+      data={groups.map((g) => ({ value: String(g.id), label: g.name }))}
+      value={group}
+      onChange={(id) => {
+        rememberGroup(id)
+        setCards(undefined)
+        setShown(false)
+        setTyped('')
+        setFocusPrompt(false)
+        void run('Loading the review', () => loadDue(id))
+      }}
+    />
+  )
+
   if (cards === undefined) {
-    if (loadFailed) {
-      return (
-        <Group>
-          <Button onClick={() => run('Loading the review', loadDue)}>Try again</Button>
-        </Group>
-      )
-    }
-    return <Text>Loading…</Text>
+    return (
+      <Stack align="center">
+        {groupPicker}
+        {loadFailed ? (
+          <Button onClick={() => run('Loading the review', () => loadDue())}>Try again</Button>
+        ) : (
+          <Text>Loading…</Text>
+        )}
+      </Stack>
+    )
   }
   const word = cards[index]
   if (!word) {
@@ -102,12 +142,13 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
     }
     return (
       <Stack align="center">
+        {groupPicker}
         <Text ta="center">Nothing to review right now. New and due words appear here.</Text>
         <Button
           variant="default"
           onClick={() => {
             setCards(undefined)
-            void run('Loading the review', loadDue)
+            void run('Loading the review', () => loadDue())
           }}
         >
           Check again
@@ -140,6 +181,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
 
   return (
     <Stack align="center">
+      {groupPicker}
       <SegmentedControl
         data={[
           { value: 'forward', label: 'UK → EN' },
