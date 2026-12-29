@@ -72,14 +72,14 @@ Words can be put in groups (several per word) to filter the list or review one g
 
 - **Backend:** .NET 10, ASP.NET Core, EF Core. Layers: `Domain`, `Application` (interfaces and word processing), `Infrastructure` (Azure and SQL), with `API` and `Worker` as hosts.
 - **Client:** React, TypeScript, Vite, Mantine, MSAL.
-- **No keys or passwords in Azure:** the apps use managed identities for SQL, storage, Translator, Speech, Azure OpenAI and telemetry.
+- **Keyless apps:** the API and worker use managed identities for SQL, storage, Translator, Speech, Azure OpenAI and telemetry.
 - **Private audio:** it is streamed through the API, which checks that the word is yours.
 - **Infrastructure as code:** Bicep in [`infra`](infra). The Entra tenant is set up by hand.
 - **Cost control:** scale to zero, free tiers, a log cap, and a budget alert that stops the apps.
 - **Observability:** OpenTelemetry to Application Insights.
 - **CI:** GitHub Actions builds and tests every push. On `main` it deploys the client with OIDC; the API, worker and database migrations are deployed by hand.
 
-Known limit: if queueing a new word fails, the word is saved but never gets its translation and audio.
+Known limit: if queueing a new word fails, the word is saved but gets no translation and audio until you edit and save it.
 
 ## Run locally
 
