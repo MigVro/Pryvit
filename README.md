@@ -1,6 +1,6 @@
 # Pryvit
 
-Learn Ukrainian with flashcards: add a word, and a background worker fetches its translation and generates the audio.
+Learn Ukrainian with flashcards: add a word, and a background worker fetches its translation, writes an example sentence and generates the audio for both.
 
 ## Live demo
 
@@ -26,6 +26,7 @@ flowchart LR
     blobs[("Blob storage<br/>audio")]
     translator["AI Translator"]
     speech["AI Speech"]
+    openai["Azure OpenAI"]
 
     user -->|loads| client
     user -->|signs in| entra
@@ -37,6 +38,7 @@ flowchart LR
     worker --> sql
     worker --> translator
     worker --> speech
+    worker --> openai
     worker -->|writes audio| blobs
 ```
 
@@ -44,18 +46,25 @@ Adding a word:
 
 1. The API saves the word, puts its ID on the queue and answers at once.
 2. The queue starts the worker (scale from zero).
-3. The worker fills in the translation, unless you typed one, and generates the audio. Running it twice for the same word is safe.
+3. The worker fills in the translation, unless you typed one, asks Azure OpenAI for a short example sentence, and generates the audio. Running it twice for the same word is safe.
 4. A message that keeps failing moves to the `words-poison` queue after five attempts.
 
-On the Read tab you paste a Ukrainian text and tap the words you don't know; each is added with the sentence it came from.
+On the Read tab you paste a Ukrainian text and tap the words you don't know; each is added with the sentence it came from, which then serves as its example.
 
-Reviews use Leitner spaced repetition: a known word comes back after 1, 2, 4, 8, 16 and then 32 days.
+Reviews use Leitner spaced repetition: a known word comes back after 1, 2, 4, 8, 16 and then 32 days. You can review in four ways:
+
+- **UK → EN:** see the Ukrainian, recall the meaning.
+- **EN → UK:** see the English, type the Ukrainian.
+- **Listen:** hear the word before you see it.
+- **Fill in:** type the word into a gap in its example sentence.
+
+Words can be put in groups (several per word) to filter the list or review one group. You can also bring a word back for review, or reset a group's progress.
 
 ## Stack and design
 
 - **Backend:** .NET 10, ASP.NET Core, EF Core. Layers: `Domain`, `Application` (interfaces and word processing), `Infrastructure` (Azure and SQL), with `API` and `Worker` as hosts.
 - **Client:** React, TypeScript, Vite, Mantine, MSAL.
-- **No keys or passwords in Azure:** the apps use managed identities for SQL, storage, Translator, Speech and telemetry.
+- **No keys or passwords in Azure:** the apps use managed identities for SQL, storage, Translator, Speech, Azure OpenAI and telemetry.
 - **Private audio:** it is streamed through the API, which checks that the word is yours.
 - **Infrastructure as code:** Bicep in [`infra`](infra). The Entra tenant is set up by hand.
 - **Cost control:** scale to zero, free tiers, a log cap, and a budget alert that stops the apps.
@@ -85,4 +94,4 @@ The API health check is at `http://localhost:5123/health`.
 
 `dotnet test Pryvit.slnx` uses the same server, and empties only the `Pryvit_Test` database.
 
-The worker is not part of this setup (it needs Azure Translator and Speech), so new words stay untranslated.
+The worker is not part of this setup (it needs Azure Translator, Speech and OpenAI), so new words stay untranslated.
