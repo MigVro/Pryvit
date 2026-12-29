@@ -233,6 +233,32 @@ public class WordsEndpointTests(ApiFactory factory)
         Assert.Single((await owner.GetFromJsonAsync<List<WordResponse>>("/words"))!);
     }
 
+    [Fact]
+    public async Task Groups_RenameAndDeleteOnlyTheOwnersAndKeepTheWords()
+    {
+        var owner = ClientForNewUser();
+        await owner.PostAsJsonAsync("/words", new AddWordRequest("лев", null, Groups: ["Zoo", "Pets"]));
+        var zoo = (await owner.GetFromJsonAsync<List<GroupResponse>>("/groups"))!.Single(g => g.Name == "Zoo");
+        var url = $"/groups/{zoo.Id}";
+
+        var other = ClientForNewUser();
+        Assert.Empty((await other.GetFromJsonAsync<List<GroupResponse>>("/groups"))!);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await other.PutAsJsonAsync(url, new RenameGroupRequest("Mine"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.DeleteAsync(url)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await owner.PutAsJsonAsync(url, new RenameGroupRequest("pets"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await owner.PutAsJsonAsync(url, new RenameGroupRequest(" "))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await owner.PutAsJsonAsync(url, new RenameGroupRequest(" Animals "))).StatusCode);
+        Assert.Equal(["Animals", "Pets"], (await owner.GetFromJsonAsync<List<WordResponse>>("/words"))!.Single().Groups);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(url)).StatusCode);
+        Assert.Equal(["Pets"], (await owner.GetFromJsonAsync<List<WordResponse>>("/words"))!.Single().Groups);
+    }
+
     private static async Task<WordResponse> ReadAsync(HttpResponseMessage response) =>
         (await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<WordResponse>())!;
 

@@ -27,6 +27,15 @@ public interface IWordRepository
     /// <returns>False when the owner no longer has the word.</returns>
     Task<bool> SetGroupsAsync(Word word, IReadOnlyList<string> names, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<WordGroup>> ListGroupsAsync(Guid ownerId, CancellationToken cancellationToken);
+
+    /// <returns>Duplicate when the owner has another group with this name.</returns>
+    Task<UpdateResult> RenameGroupAsync(WordGroup group, CancellationToken cancellationToken);
+
+    /// <summary>Deletes the group only; its words stay.</summary>
+    /// <returns>False when the owner has no group with this ID.</returns>
+    Task<bool> DeleteGroupAsync(int id, Guid ownerId, CancellationToken cancellationToken);
+
     /// <returns>False when the owner has no word with this ID.</returns>
     Task<bool> DeleteAsync(int id, Guid ownerId, CancellationToken cancellationToken);
 

@@ -84,6 +84,33 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
         }
     }
 
+    public async Task<IReadOnlyList<WordGroup>> ListGroupsAsync(Guid ownerId, CancellationToken cancellationToken) =>
+        await db.WordGroups
+            .AsNoTracking()
+            .Where(g => g.OwnerId == ownerId)
+            .OrderBy(g => g.Name)
+            .ToListAsync(cancellationToken);
+
+    public async Task<UpdateResult> RenameGroupAsync(WordGroup group, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var rows = await db.WordGroups
+                .Where(g => g.Id == group.Id && g.OwnerId == group.OwnerId)
+                .ExecuteUpdateAsync(s => s.SetProperty(g => g.Name, group.Name), cancellationToken);
+            return rows > 0 ? UpdateResult.Saved : UpdateResult.NotFound;
+        }
+        catch (SqlException e) when (DuplicateKeyErrors.Contains(e.Number))
+        {
+            return UpdateResult.Duplicate;
+        }
+    }
+
+    public async Task<bool> DeleteGroupAsync(int id, Guid ownerId, CancellationToken cancellationToken) =>
+        await db.WordGroups
+            .Where(g => g.Id == id && g.OwnerId == ownerId)
+            .ExecuteDeleteAsync(cancellationToken) > 0;
+
     public async Task<bool> DeleteAsync(int id, Guid ownerId, CancellationToken cancellationToken) =>
         await db.Words
             .Where(w => w.Id == id && w.OwnerId == ownerId)

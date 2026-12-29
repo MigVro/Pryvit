@@ -26,6 +26,10 @@ public class WordsController(
         // Null leaves the word's groups as they are.
         string[]? Groups = null);
 
+    public record RenameGroupRequest([Required, MaxLength(WordGroup.MaxNameLength)] string Name);
+
+    public record GroupResponse(int Id, string Name);
+
     // Nullable so a missing value is a 400 instead of "didn't know it".
     public record ReviewRequest([Required] bool? KnewIt);
 
@@ -166,6 +170,43 @@ public class WordsController(
             }
         }
 
+        return NoContent();
+    }
+
+    [HttpGet("/groups")]
+    public async Task<IEnumerable<GroupResponse>> ListGroups(CancellationToken cancellationToken) =>
+        (await words.ListGroupsAsync(OwnerId, cancellationToken)).Select(g => new GroupResponse(g.Id, g.Name));
+
+    [HttpPut("/groups/{id:int}")]
+    public async Task<IActionResult> RenameGroup(
+        int id, RenameGroupRequest request, CancellationToken cancellationToken)
+    {
+        var group = new WordGroup { Id = id, OwnerId = OwnerId, Name = request.Name.Trim() };
+        var result = await words.RenameGroupAsync(group, cancellationToken);
+        if (result == UpdateResult.NotFound)
+        {
+            return NotFound();
+        }
+
+        if (result == UpdateResult.Duplicate)
+        {
+            logger.LogInformation("Group {Name} already exists for owner {OwnerId}", group.Name, group.OwnerId);
+            return Conflict();
+        }
+
+        logger.LogInformation("Group {GroupId} renamed", id);
+        return NoContent();
+    }
+
+    [HttpDelete("/groups/{id:int}")]
+    public async Task<IActionResult> DeleteGroup(int id, CancellationToken cancellationToken)
+    {
+        if (!await words.DeleteGroupAsync(id, OwnerId, cancellationToken))
+        {
+            return NotFound();
+        }
+
+        logger.LogInformation("Group {GroupId} deleted", id);
         return NoContent();
     }
 

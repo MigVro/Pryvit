@@ -47,6 +47,9 @@ export default function App() {
   // undefined until the list has loaded.
   const [words, setWords] = useState<Word[]>()
   const [loadFailed, setLoadFailed] = useState(false)
+  const [allGroups, setAllGroups] = useState<{ id: number; name: string }[]>([])
+  // The group the word list is filtered to; null shows every word.
+  const [filter, setFilter] = useState<string | null>(null)
   const [tab, setTab] = useState<string | null>('review')
   // The words list and the review load together; a second sign-in redirect while one is starting would fail.
   const redirecting = useRef<Promise<void>>(undefined)
@@ -119,6 +122,55 @@ export default function App() {
     }
   }
 
+  async function loadGroups() {
+    const response = await callApi('/groups')
+    if (!response.ok) {
+      throw new Error(`Loading groups failed: API returned ${response.status}`)
+    }
+    setAllGroups(await response.json())
+  }
+
+  // Also updates the open forms, so saving one doesn't bring back the old name.
+  async function changeGroup(name: string, newName: string | null) {
+    // Ignoring case, like the server: a typed "food" is the group "Food".
+    const change = (names: string[]) =>
+      names.flatMap((n) => (n.toLowerCase() !== name.toLowerCase() ? [n] : newName === null ? [] : [newName]))
+    setGroups(change)
+    setEditing((current) => current && { ...current, groups: change(current.groups) })
+    await Promise.all([loadWords(), loadGroups()])
+  }
+
+  async function renameGroup(group: { id: number; name: string }) {
+    const name = window.prompt('New name for the group', group.name)?.trim()
+    if (!name || name === group.name) {
+      return
+    }
+    const response = await callApi(`/groups/${group.id}`, 'PUT', { name })
+    if (response.status === 409) {
+      throw new Error(`You already have a group "${name}".`)
+    }
+    if (response.status === 400) {
+      throw new Error(`A group name is at most ${maxGroupNameLength} characters.`)
+    }
+    // 404: deleted elsewhere; reloading removes it.
+    if (!response.ok && response.status !== 404) {
+      throw new Error(`Renaming the group failed: API returned ${response.status}`)
+    }
+    await changeGroup(group.name, response.ok ? name : null)
+  }
+
+  async function deleteGroup(group: { id: number; name: string }) {
+    if (!window.confirm(`Delete the group "${group.name}"? Its words are kept.`)) {
+      return
+    }
+    const response = await callApi(`/groups/${group.id}`, 'DELETE')
+    if (!response.ok && response.status !== 404) {
+      throw new Error(`Deleting the group failed: API returned ${response.status}`)
+    }
+    setFilter(null)
+    await changeGroup(group.name, null)
+  }
+
   async function postWord(body: {
     ukrainian: string
     translation: string | null
@@ -148,7 +200,7 @@ export default function App() {
     } finally {
       setAdding(false)
     }
-    await loadWords()
+    await Promise.all([loadWords(), loadGroups()])
     void run('Loading words', () => waitForProcessing(added.id))
   }
 
@@ -213,7 +265,7 @@ export default function App() {
     }
     // Another row may have been opened while this one was saving.
     setEditing((current) => (current?.id === id ? undefined : current))
-    await loadWords()
+    await Promise.all([loadWords(), loadGroups()])
     if (response.status === 404) {
       throw new Error('That word was deleted, so the change was not saved.')
     }
@@ -265,14 +317,17 @@ export default function App() {
     if (!accountId) {
       return
     }
-    loadWords().catch((e) => {
+    Promise.all([loadWords(), loadGroups()]).catch((e) => {
       console.error('Loading words failed', e)
       setError(e instanceof Error ? e.message : String(e))
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountId])
 
-  const groupNames = [...new Set(words?.flatMap((word) => word.groups))].sort()
+  const groupNames = allGroups.map((group) => group.name)
+  // A filter on a group that no longer exists shows every word.
+  const filterGroup = allGroups.find((group) => String(group.id) === filter)
+  const listed = filterGroup ? words?.filter((word) => word.groups.includes(filterGroup.name)) : words
 
   function submitWord(event: FormEvent) {
     event.preventDefault()
@@ -361,12 +416,40 @@ export default function App() {
 
                 {words === undefined && loadFailed && (
                   <Group>
-                    <Button onClick={() => run('Loading words', async () => void (await loadWords()))}>Try again</Button>
+                    <Button onClick={() => run('Loading words', async () => void (await Promise.all([loadWords(), loadGroups()])))}>Try again</Button>
                   </Group>
                 )}
 
+                {allGroups.length > 0 && (
+                  <Group align="end" gap="xs">
+                    <Select
+                      label="Show group"
+                      placeholder="All words"
+                      clearable
+                      data={allGroups.map((group) => ({ value: String(group.id), label: group.name }))}
+                      value={filter}
+                      onChange={setFilter}
+                    />
+                    {filterGroup && (
+                      <>
+                        <Button variant="default" onClick={() => run('Renaming the group', () => renameGroup(filterGroup))}>
+                          Rename
+                        </Button>
+                        <Button
+                          variant="subtle"
+                          color="red"
+                          onClick={() => run('Deleting the group', () => deleteGroup(filterGroup))}
+                        >
+                          Delete group
+                        </Button>
+                      </>
+                    )}
+                  </Group>
+                )}
+                {filterGroup && listed?.length === 0 && <Text c="dimmed">No words in this group.</Text>}
+
                 <Box component="ul" m={0} p={0} style={{ listStyle: 'none' }}>
-                  {words?.map((word) => (
+                  {listed?.map((word) => (
                     <Box
                       component="li"
                       key={word.id}
