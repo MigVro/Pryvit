@@ -464,6 +464,8 @@ export default function App() {
                       value={groups}
                       onChange={setGroups}
                       maxLength={maxGroupNameLength}
+                      // Fixed: a tag committed on blur would widen the box and move Add from under the click.
+                      w={260}
                     />
                     <Button type="submit" loading={adding}>
                       Add
