@@ -34,6 +34,7 @@ public interface IWordRepository
     /// <summary>
     /// Saves an edited word's text and translation. Audio is written and review progress deleted only for a new word,
     /// so an edit can't revert a review or audio link saved since the word was read.
+    /// A generated sentence is dropped when the stored translation changes, as in <see cref="Word.Edit"/>.
     /// </summary>
     Task<UpdateResult> UpdateAsync(Word word, bool isNewWord, CancellationToken cancellationToken);
 

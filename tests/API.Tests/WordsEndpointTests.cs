@@ -397,10 +397,10 @@ public class WordsEndpointTests(ApiFactory factory)
                 .SetProperty(w => w.SentenceAudioBlobName, $"{word.Id}-sentence.mp3"));
         await client.PostAsJsonAsync($"/words/{word.Id}/review", new ReviewRequest(true, ReviewDirection.Forward));
 
-        // A change of case or translation keeps all of them.
-        await client.PutAsJsonAsync($"/words/{word.Id}", new AddWordRequest("Рік", "a year"));
+        // A change of case keeps all of them.
+        await client.PutAsJsonAsync($"/words/{word.Id}", new AddWordRequest("Рік", "Year"));
         var kept = await words.GetAsync(word.Id, CancellationToken.None);
-        Assert.Equal(("Рік", "a year"), (kept!.Ukrainian, kept.Translation));
+        Assert.Equal(("Рік", "Year"), (kept!.Ukrainian, kept.Translation));
         Assert.Equal(1, (await words.GetReviewAsync(word.Id, ReviewDirection.Forward, CancellationToken.None))!.Box);
         Assert.NotNull(kept.AudioBlobName);
         Assert.NotNull(kept.Sentence);
@@ -469,6 +469,31 @@ public class WordsEndpointTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
         // A word stored before apostrophes were unified keeps its progress and audio when saved.
         Assert.False(new Word { Ukrainian = "п’ять" }.Edit("п'ять", "five"));
+    }
+
+    [Fact]
+    public async Task Edit_ChangedTranslation_DropsOnlyAGeneratedSentence()
+    {
+        var client = ClientForNewUser();
+        var generated = await ReadAsync(await client.PostAsJsonAsync("/words", new AddWordRequest("ключ", "spring")));
+        var own = await ReadAsync(await client.PostAsJsonAsync("/words",
+            new AddWordRequest("коса", "braid", "Гостра коса.")));
+        using (var scope = factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IWordRepository>().SetSentenceAsync(
+                generated.Id, "ключ", new("Б'є ключ.", "A spring gushes.", "ключ"), CancellationToken.None);
+        }
+
+        var changed = await ReadAsync(await client.PutAsJsonAsync($"/words/{generated.Id}",
+            new EditWordRequest("ключ", "key")));
+        var kept = await ReadAsync(await client.PutAsJsonAsync($"/words/{own.Id}",
+            new EditWordRequest("коса", "scythe")));
+
+        Assert.Null(changed.Sentence);
+        Assert.False(changed.IsProcessed);
+        Assert.Equal("Гостра коса.", kept.Sentence);
+        var listed = await client.GetFromJsonAsync<List<WordResponse>>("/words");
+        Assert.Null(listed!.Single(w => w.Id == generated.Id).Sentence);
     }
 
     private HttpClient ClientForNewUser() => factory.CreateClient(ApiFactory.CreateToken(Guid.NewGuid()));

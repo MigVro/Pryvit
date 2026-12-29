@@ -110,6 +110,16 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
             var rows = await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
             {
                 await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+                // The same rule as Word.Edit, decided on the stored row so a sentence saved since the word was read
+                // isn't lost. Runs first, while the old translation is still there to compare.
+                await target.Where(w => w.SentenceForm != null && w.Translation != word.Translation)
+                    .ExecuteUpdateAsync(
+                        s => s.SetProperty(w => w.Sentence, (string?)null)
+                            .SetProperty(w => w.SentenceTranslation, (string?)null)
+                            .SetProperty(w => w.SentenceForm, (string?)null)
+                            .SetProperty(w => w.SentenceAudioBlobName, (string?)null)
+                            .SetProperty(w => w.ProcessedAt, (DateTime?)null),
+                        cancellationToken);
                 var updated = await target.ExecuteUpdateAsync(
                     s =>
                     {

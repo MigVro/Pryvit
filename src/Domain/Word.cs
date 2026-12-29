@@ -27,15 +27,23 @@ public class Word
     public static string UnifyApostrophes(string text) =>
         text.Replace('’', '\'').Replace('‘', '\'').Replace('ʼ', '\'').Replace('`', '\'');
 
-    /// <summary>A changed word is a new one to learn: it loses its audio and sentence, and saving it drops the review progress. A change of case or apostrophe isn't.</summary>
+    /// <summary>A changed word is a new one to learn: it loses its audio and sentence, and saving it drops the review progress. A change of case or apostrophe isn't.
+    /// A changed translation, other than in case, also drops a generated sentence: it was written for the old meaning.
+    /// Only a sentence with a <see cref="SentenceForm"/> is certainly generated, and not the user's own.</summary>
     /// <returns>True when it is a new word.</returns>
     public bool Edit(string ukrainian, string? translation)
     {
         var isNewWord = !string.Equals(
             UnifyApostrophes(Ukrainian), UnifyApostrophes(ukrainian), StringComparison.OrdinalIgnoreCase);
+        var isNewMeaning = SentenceForm is not null
+            && !string.Equals(Translation, translation, StringComparison.OrdinalIgnoreCase);
         if (isNewWord)
         {
             AudioBlobName = null;
+        }
+
+        if (isNewWord || isNewMeaning)
+        {
             Sentence = null;
             SentenceTranslation = null;
             SentenceForm = null;
