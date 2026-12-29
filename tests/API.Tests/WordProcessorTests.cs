@@ -117,11 +117,11 @@ public class WordProcessorTests(ApiFactory factory)
         using var scope = factory.Services.CreateScope();
         var words = scope.ServiceProvider.GetRequiredService<IWordRepository>();
         var stale = (await words.GetAsync(word.Id, CancellationToken.None))!;
-        word.Review(true, DateTime.UtcNow);
-        await words.SetReviewAsync(word, CancellationToken.None);
+        await words.SaveReviewAsync(
+            new WordReview { WordId = word.Id, Direction = ReviewDirection.Forward, Box = 1 }, CancellationToken.None);
 
         await words.UpdateAsync(stale, stale.Edit("мак", "a poppy"), CancellationToken.None);
-        Assert.Equal(1, (await GetAsync(word.Id))!.ReviewBox);
+        Assert.Equal(1, (await words.GetReviewAsync(word.Id, ReviewDirection.Forward, CancellationToken.None))!.Box);
 
         await words.DeleteAsync(word.Id, word.OwnerId, CancellationToken.None);
         Assert.Equal(UpdateResult.NotFound, await words.UpdateAsync(stale, false, CancellationToken.None));

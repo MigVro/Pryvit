@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Application;
 using Domain;
@@ -31,7 +32,11 @@ public class WordsController(
     public record GroupResponse(int Id, string Name);
 
     // Nullable so a missing value is a 400 instead of "didn't know it".
-    public record ReviewRequest([Required] bool? KnewIt);
+    public record ReviewRequest(
+        [Required] bool? KnewIt,
+        // EnumDataType refuses numbers that name no direction.
+        [property: JsonConverter(typeof(JsonStringEnumConverter))]
+        [Required, EnumDataType(typeof(ReviewDirection))] ReviewDirection? Direction);
 
     public record WordResponse(int Id, string Ukrainian, string? Translation, DateTime CreatedAt, bool HasAudio,
         string? Sentence, string? SentenceTranslation, bool HasSentenceAudio, bool IsProcessed, string[] Groups);
@@ -41,7 +46,9 @@ public class WordsController(
         (await words.ListAsync(OwnerId, cancellationToken)).Select(ToResponse);
 
     [HttpGet("due")]
-    public async Task<ActionResult<IEnumerable<WordResponse>>> Due(int? groupId, CancellationToken cancellationToken)
+    public async Task<ActionResult<IEnumerable<WordResponse>>> Due(
+        [Required, EnumDataType(typeof(ReviewDirection))] ReviewDirection? direction, int? groupId,
+        CancellationToken cancellationToken)
     {
         // A 404 tells the client that the group it remembered is gone.
         if (groupId is not null
@@ -50,7 +57,7 @@ public class WordsController(
             return NotFound();
         }
 
-        var query = new DueWordsQuery(OwnerId, clock.GetUtcNow().UtcDateTime, ReviewSessionSize, groupId);
+        var query = new DueWordsQuery(OwnerId, clock.GetUtcNow().UtcDateTime, ReviewSessionSize, groupId, direction!.Value);
         return Ok((await words.ListDueAsync(query, cancellationToken)).Select(ToResponse));
     }
 
@@ -63,9 +70,12 @@ public class WordsController(
             return NotFound();
         }
 
-        word.Review(request.KnewIt!.Value, clock.GetUtcNow().UtcDateTime);
-        await words.SetReviewAsync(word, cancellationToken);
-        logger.LogInformation("Word {WordId} reviewed, now in box {ReviewBox}", word.Id, word.ReviewBox);
+        var direction = request.Direction!.Value;
+        var review = await words.GetReviewAsync(id, direction, cancellationToken)
+            ?? new WordReview { WordId = id, Direction = direction };
+        review.Review(request.KnewIt!.Value, clock.GetUtcNow().UtcDateTime);
+        await words.SaveReviewAsync(review, cancellationToken);
+        logger.LogInformation("Word {WordId} reviewed {Direction}, now in box {ReviewBox}", id, direction, review.Box);
         return NoContent();
     }
 

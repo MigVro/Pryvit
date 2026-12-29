@@ -5,22 +5,25 @@ namespace Application;
 public enum UpdateResult { Saved, Duplicate, NotFound }
 
 /// <param name="GroupId">Null for the words of every group and of none.</param>
-public record DueWordsQuery(Guid OwnerId, DateTime Now, int Limit, int? GroupId);
+public record DueWordsQuery(Guid OwnerId, DateTime Now, int Limit, int? GroupId, ReviewDirection Direction);
 
 public interface IWordRepository
 {
     Task<IReadOnlyList<Word>> ListAsync(Guid ownerId, CancellationToken cancellationToken);
 
-    /// <summary>The owner's translated words that are due, longest waiting first.</summary>
+    /// <summary>The owner's translated words that are due in this direction, longest waiting first.</summary>
     Task<IReadOnlyList<Word>> ListDueAsync(DueWordsQuery query, CancellationToken cancellationToken);
 
-    Task SetReviewAsync(Word word, CancellationToken cancellationToken);
+    /// <returns>Null when the word hasn't been reviewed in this direction. Doesn't check the owner.</returns>
+    Task<WordReview?> GetReviewAsync(int wordId, ReviewDirection direction, CancellationToken cancellationToken);
 
-    /// <summary>Makes the word due like a new one, keeping its box.</summary>
+    Task SaveReviewAsync(WordReview review, CancellationToken cancellationToken);
+
+    /// <summary>Makes the word due like a new one in every direction, keeping its boxes.</summary>
     /// <returns>False when the owner has no word with this ID.</returns>
     Task<bool> MakeDueAsync(int id, Guid ownerId, CancellationToken cancellationToken);
 
-    /// <summary>Takes every word of the owner's group back to box 0, due like a new one.</summary>
+    /// <summary>Takes every word of the owner's group back to box 0 in every direction, due like a new one.</summary>
     /// <returns>The number of words reset.</returns>
     Task<int> ResetGroupAsync(int groupId, Guid ownerId, CancellationToken cancellationToken);
 
@@ -29,7 +32,7 @@ public interface IWordRepository
     Task<bool> AddAsync(Word word, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Saves an edited word's text and translation. Audio and review progress are written only for a new word,
+    /// Saves an edited word's text and translation. Audio is written and review progress deleted only for a new word,
     /// so an edit can't revert a review or audio link saved since the word was read.
     /// </summary>
     Task<UpdateResult> UpdateAsync(Word word, bool isNewWord, CancellationToken cancellationToken);

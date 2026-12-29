@@ -102,6 +102,25 @@ namespace Infrastructure.Migrations
                     b.ToTable("WordGroups");
                 });
 
+            modelBuilder.Entity("Domain.WordReview", b =>
+                {
+                    b.Property<int>("WordId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Direction")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Box")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DueAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("WordId", "Direction");
+
+                    b.ToTable("WordReviews");
+                });
+
             modelBuilder.Entity("WordWordGroup", b =>
                 {
                     b.Property<int>("GroupsId")
@@ -117,6 +136,15 @@ namespace Infrastructure.Migrations
                     b.ToTable("WordWordGroup");
                 });
 
+            modelBuilder.Entity("Domain.WordReview", b =>
+                {
+                    b.HasOne("Domain.Word", null)
+                        .WithMany("Reviews")
+                        .HasForeignKey("WordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("WordWordGroup", b =>
                 {
                     b.HasOne("Domain.WordGroup", null)
@@ -130,6 +158,11 @@ namespace Infrastructure.Migrations
                         .HasForeignKey("WordId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.Word", b =>
+                {
+                    b.Navigation("Reviews");
                 });
 #pragma warning restore 612, 618
         }

@@ -59,7 +59,7 @@ Adding a word:
 
 On the Read tab you paste a Ukrainian text and tap the words you don't know; each is added with the sentence it came from, which then serves as its example.
 
-Reviews use Leitner spaced repetition: a known word comes back after 1, 2, 4, 8, 16 and then 32 days. You can review in four ways:
+Reviews use Leitner spaced repetition: a known word comes back after 1, 2, 4, 8, 16 and then 32 days. You can review in four ways, and each word keeps its own progress in each:
 
 - **UK → EN:** see the Ukrainian, recall the meaning.
 - **EN → UK:** see the English, type the Ukrainian.

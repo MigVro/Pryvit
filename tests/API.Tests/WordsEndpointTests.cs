@@ -266,10 +266,10 @@ public class WordsEndpointTests(ApiFactory factory)
         await owner.PostAsJsonAsync("/words", new AddWordRequest("ніс", "nose", Groups: ["Body"]));
         await owner.PostAsJsonAsync("/words", new AddWordRequest("вухо", "ear"));
         var body = (await owner.GetFromJsonAsync<List<GroupResponse>>("/groups"))!.Single();
-        var url = $"/words/due?groupId={body.Id}";
+        var url = $"/words/due?direction=forward&groupId={body.Id}";
 
         Assert.Equal("ніс", (await owner.GetFromJsonAsync<List<WordResponse>>(url))!.Single().Ukrainian);
-        Assert.Equal(2, (await owner.GetFromJsonAsync<List<WordResponse>>("/words/due"))!.Count);
+        Assert.Equal(2, (await owner.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=forward"))!.Count);
         Assert.Equal(HttpStatusCode.NotFound, (await ClientForNewUser().GetAsync(url)).StatusCode);
     }
 
@@ -282,7 +282,7 @@ public class WordsEndpointTests(ApiFactory factory)
         var loose = await ReadAsync(await owner.PostAsJsonAsync("/words", new AddWordRequest("лоб", "forehead")));
         foreach (var id in new[] { grouped.Id, loose.Id })
         {
-            await owner.PostAsJsonAsync($"/words/{id}/review", new ReviewRequest(true));
+            await owner.PostAsJsonAsync($"/words/{id}/review", new ReviewRequest(true, ReviewDirection.Forward));
         }
 
         var face = (await owner.GetFromJsonAsync<List<GroupResponse>>("/groups"))!.Single();
@@ -290,16 +290,16 @@ public class WordsEndpointTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound,
             (await other.PostAsync($"/words/{grouped.Id}/review-again", null)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsync($"/groups/{face.Id}/reset", null)).StatusCode);
-        Assert.Empty((await owner.GetFromJsonAsync<List<WordResponse>>("/words/due"))!);
+        Assert.Empty((await owner.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=forward"))!);
 
         (await owner.PostAsync($"/words/{loose.Id}/review-again", null)).EnsureSuccessStatusCode();
         (await owner.PostAsync($"/groups/{face.Id}/reset", null)).EnsureSuccessStatusCode();
-        Assert.Equal(2, (await owner.GetFromJsonAsync<List<WordResponse>>("/words/due"))!.Count);
+        Assert.Equal(2, (await owner.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=forward"))!.Count);
 
         using var scope = factory.Services.CreateScope();
         var words = scope.ServiceProvider.GetRequiredService<IWordRepository>();
-        Assert.Equal(0, (await words.GetAsync(grouped.Id, CancellationToken.None))!.ReviewBox);
-        Assert.Equal(1, (await words.GetAsync(loose.Id, CancellationToken.None))!.ReviewBox);
+        Assert.Null(await words.GetReviewAsync(grouped.Id, ReviewDirection.Forward, CancellationToken.None));
+        Assert.Equal(1, (await words.GetReviewAsync(loose.Id, ReviewDirection.Forward, CancellationToken.None))!.Box);
     }
 
     [Fact]
@@ -394,12 +394,13 @@ public class WordsEndpointTests(ApiFactory factory)
                 .SetProperty(w => w.Sentence, "Минув рік.")
                 .SetProperty(w => w.SentenceTranslation, "A year passed.")
                 .SetProperty(w => w.SentenceAudioBlobName, $"{word.Id}-sentence.mp3"));
-        await client.PostAsJsonAsync($"/words/{word.Id}/review", new ReviewRequest(true));
+        await client.PostAsJsonAsync($"/words/{word.Id}/review", new ReviewRequest(true, ReviewDirection.Forward));
 
         // A change of case or translation keeps all of them.
         await client.PutAsJsonAsync($"/words/{word.Id}", new AddWordRequest("Рік", "a year"));
         var kept = await words.GetAsync(word.Id, CancellationToken.None);
-        Assert.Equal(("Рік", "a year", 1), (kept!.Ukrainian, kept.Translation, kept.ReviewBox));
+        Assert.Equal(("Рік", "a year"), (kept!.Ukrainian, kept.Translation));
+        Assert.Equal(1, (await words.GetReviewAsync(word.Id, ReviewDirection.Forward, CancellationToken.None))!.Box);
         Assert.NotNull(kept.AudioBlobName);
         Assert.NotNull(kept.Sentence);
         Assert.Single(factory.Queue.Enqueued, id => id == word.Id);
@@ -408,12 +409,12 @@ public class WordsEndpointTests(ApiFactory factory)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var changed = await words.GetAsync(word.Id, CancellationToken.None);
-        Assert.Equal(("ріка", null, 0), (changed!.Ukrainian, changed.Translation, changed.ReviewBox));
+        Assert.Equal(("ріка", null), (changed!.Ukrainian, changed.Translation));
+        Assert.Null(await words.GetReviewAsync(word.Id, ReviewDirection.Forward, CancellationToken.None));
         Assert.Null(changed.AudioBlobName);
         Assert.Null(changed.Sentence);
         Assert.Null(changed.SentenceTranslation);
         Assert.Null(changed.SentenceAudioBlobName);
-        Assert.Null(changed.DueAt);
         Assert.Equal(2, factory.Queue.Enqueued.Count(id => id == word.Id));
     }
 

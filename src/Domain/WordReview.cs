@@ -1,0 +1,25 @@
+namespace Domain;
+
+// Stored as these numbers, and the AddWordReviews backfill writes them.
+public enum ReviewDirection { Forward = 0, Reverse = 1, Listening = 2, Fill = 3 }
+
+/// <summary>A word's progress in one direction. A word without one hasn't been reviewed that way and is due.</summary>
+public class WordReview
+{
+    // Leitner: the days until the next review after reaching box 1, 2, ...
+    private static readonly int[] IntervalDays = [1, 2, 4, 8, 16, 32];
+
+    public int WordId { get; set; }
+    public ReviewDirection Direction { get; set; }
+    public int Box { get; set; }
+
+    /// <summary>Null when the word was made due again.</summary>
+    public DateTime? DueAt { get; set; }
+
+    public void Review(bool knewIt, DateTime now)
+    {
+        Box = knewIt ? Math.Min(Box + 1, IntervalDays.Length) : 0;
+        // From the start of the due day (UTC), so reviewing earlier in the day than last time still finds the word.
+        DueAt = knewIt ? now.Date.AddDays(IntervalDays[Box - 1]) : now;
+    }
+}

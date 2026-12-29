@@ -14,18 +14,18 @@ public class ReviewTests(ApiFactory factory)
     public void Review_SpacesKnownWordsFurtherApart_AndRestartsUnknownOnes()
     {
         var now = new DateTime(2027, 1, 1, 12, 0, 0, DateTimeKind.Utc);
-        var word = new Word { Ukrainian = "кіт" };
+        var review = new WordReview();
 
         foreach (var days in new[] { 1, 2, 4, 8, 16, 32, 32 })
         {
-            word.Review(true, now);
-            Assert.Equal(now.Date.AddDays(days), word.DueAt);
+            review.Review(true, now);
+            Assert.Equal(now.Date.AddDays(days), review.DueAt);
         }
 
-        word.Review(false, now);
+        review.Review(false, now);
 
-        Assert.Equal(0, word.ReviewBox);
-        Assert.Equal(now, word.DueAt);
+        Assert.Equal(0, review.Box);
+        Assert.Equal(now, review.DueAt);
     }
 
     [Fact]
@@ -38,11 +38,11 @@ public class ReviewTests(ApiFactory factory)
         await AddAsync(client, "сон", "sleep");
         await AddAsync(ClientForNewUser(), "мед", "honey");
 
-        await client.PostAsJsonAsync($"/words/{first.Id}/review", new ReviewRequest(false));
-        var response = await client.PostAsJsonAsync($"/words/{known.Id}/review", new ReviewRequest(true));
+        await client.PostAsJsonAsync($"/words/{first.Id}/review", new ReviewRequest(false, ReviewDirection.Forward));
+        var response = await client.PostAsJsonAsync($"/words/{known.Id}/review", new ReviewRequest(true, ReviewDirection.Forward));
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        var due = await client.GetFromJsonAsync<List<WordResponse>>("/words/due");
+        var due = await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=forward");
         Assert.Equal(["сон", "пес"], due!.Select(w => w.Ukrainian));
     }
 
@@ -62,7 +62,7 @@ public class ReviewTests(ApiFactory factory)
         }
 
         var due = await factory.CreateClient(ApiFactory.CreateToken(owner))
-            .GetFromJsonAsync<List<WordResponse>>("/words/due");
+            .GetFromJsonAsync<List<WordResponse>>("/words/due?direction=forward");
 
         Assert.Equal(20, due!.Count);
     }
@@ -73,12 +73,33 @@ public class ReviewTests(ApiFactory factory)
         var owner = ClientForNewUser();
         var word = await AddAsync(owner, "чай", "tea");
 
-        var otherUser = await ClientForNewUser().PostAsJsonAsync($"/words/{word.Id}/review", new ReviewRequest(true));
+        var otherUser = await ClientForNewUser().PostAsJsonAsync($"/words/{word.Id}/review", new ReviewRequest(true, ReviewDirection.Forward));
         var noAnswer = await owner.PostAsJsonAsync($"/words/{word.Id}/review", new { });
+        var noSuchDirection = await owner.PostAsJsonAsync($"/words/{word.Id}/review", new { knewIt = true, direction = 7 });
 
         Assert.Equal(HttpStatusCode.NotFound, otherUser.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, noAnswer.StatusCode);
-        Assert.Single((await owner.GetFromJsonAsync<List<WordResponse>>("/words/due"))!);
+        Assert.Equal(HttpStatusCode.BadRequest, noSuchDirection.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.GetAsync("/words/due")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.GetAsync("/words/due?direction=7")).StatusCode);
+        Assert.Single((await owner.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=forward"))!);
+    }
+
+    [Fact]
+    public async Task Review_InOneDirection_LeavesTheOthersDue()
+    {
+        var client = ClientForNewUser();
+        var word = await AddAsync(client, "сад", "garden");
+
+        // As the client sends it: the direction by name.
+        (await client.PostAsJsonAsync($"/words/{word.Id}/review", new { knewIt = true, direction = "reverse" }))
+            .EnsureSuccessStatusCode();
+
+        Assert.Empty((await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=reverse"))!);
+        foreach (var other in new[] { "forward", "listening", "fill" })
+        {
+            Assert.Single((await client.GetFromJsonAsync<List<WordResponse>>($"/words/due?direction={other}"))!);
+        }
     }
 
     private static async Task<WordResponse> AddAsync(HttpClient client, string ukrainian, string? translation)

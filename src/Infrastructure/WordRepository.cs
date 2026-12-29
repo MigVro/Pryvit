@@ -24,7 +24,7 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
             .AsNoTracking()
             .Include(w => w.Groups)
             .Where(w => w.OwnerId == query.OwnerId && w.Translation != null
-                && (w.DueAt == null || w.DueAt <= query.Now));
+                && !w.Reviews.Any(r => r.Direction == query.Direction && r.DueAt > query.Now));
         if (query.GroupId is { } groupId)
         {
             due = due.Where(w => w.Groups.Any(g => g.Id == groupId));
@@ -32,29 +32,56 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
 
         return await due
             // A new word has waited since it was added, so new words don't crowd out overdue ones.
-            .OrderBy(w => w.DueAt ?? w.CreatedAt).ThenBy(w => w.Id)
+            .OrderBy(w => w.Reviews.Where(r => r.Direction == query.Direction).Select(r => r.DueAt).FirstOrDefault()
+                ?? w.CreatedAt)
+            .ThenBy(w => w.Id)
             .Take(query.Limit)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task SetReviewAsync(Word word, CancellationToken cancellationToken) =>
-        await db.Words
-            .Where(w => w.Id == word.Id && w.OwnerId == word.OwnerId)
-            .ExecuteUpdateAsync(
-                s => s.SetProperty(w => w.ReviewBox, word.ReviewBox).SetProperty(w => w.DueAt, word.DueAt),
-                cancellationToken);
+    public async Task<WordReview?> GetReviewAsync(
+        int wordId, ReviewDirection direction, CancellationToken cancellationToken) =>
+        await db.WordReviews
+            .AsNoTracking()
+            .FirstOrDefaultAsync(r => r.WordId == wordId && r.Direction == direction, cancellationToken);
 
-    public async Task<bool> MakeDueAsync(int id, Guid ownerId, CancellationToken cancellationToken) =>
-        await db.Words
-            .Where(w => w.Id == id && w.OwnerId == ownerId)
-            .ExecuteUpdateAsync(s => s.SetProperty(w => w.DueAt, (DateTime?)null), cancellationToken) > 0;
-
-    public async Task<int> ResetGroupAsync(int groupId, Guid ownerId, CancellationToken cancellationToken) =>
-        await db.Words
-            .Where(w => w.OwnerId == ownerId && w.Groups.Any(g => g.Id == groupId))
+    // shortcut: two first reviews of one word and direction at once fail one with a 500; retry it if seen.
+    public async Task SaveReviewAsync(WordReview review, CancellationToken cancellationToken)
+    {
+        var rows = await db.WordReviews
+            .Where(r => r.WordId == review.WordId && r.Direction == review.Direction)
             .ExecuteUpdateAsync(
-                s => s.SetProperty(w => w.ReviewBox, 0).SetProperty(w => w.DueAt, (DateTime?)null),
+                s => s.SetProperty(r => r.Box, review.Box).SetProperty(r => r.DueAt, review.DueAt),
                 cancellationToken);
+        if (rows == 0)
+        {
+            db.WordReviews.Add(review);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    public async Task<bool> MakeDueAsync(int id, Guid ownerId, CancellationToken cancellationToken)
+    {
+        if (!await db.Words.AnyAsync(w => w.Id == id && w.OwnerId == ownerId, cancellationToken))
+        {
+            return false;
+        }
+
+        await db.WordReviews
+            .Where(r => r.WordId == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.DueAt, (DateTime?)null), cancellationToken);
+        return true;
+    }
+
+    public async Task<int> ResetGroupAsync(int groupId, Guid ownerId, CancellationToken cancellationToken)
+    {
+        var words = db.Words.Where(w => w.OwnerId == ownerId && w.Groups.Any(g => g.Id == groupId));
+        // No row is box 0 and due, so deleting is the reset.
+        await db.WordReviews
+            .Where(r => words.Any(w => w.Id == r.WordId))
+            .ExecuteDeleteAsync(cancellationToken);
+        return await words.CountAsync(cancellationToken);
+    }
 
     public async Task<bool> AddAsync(Word word, CancellationToken cancellationToken)
     {
@@ -79,22 +106,32 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
         var target = db.Words.Where(w => w.Id == word.Id && w.OwnerId == word.OwnerId);
         try
         {
-            var rows = await target.ExecuteUpdateAsync(
-                s =>
-                {
-                    s.SetProperty(w => w.Ukrainian, word.Ukrainian).SetProperty(w => w.Translation, word.Translation);
-                    if (isNewWord)
+            // The retrying connection only allows a transaction inside its execution strategy.
+            var rows = await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+                var updated = await target.ExecuteUpdateAsync(
+                    s =>
                     {
-                        s.SetProperty(w => w.AudioBlobName, word.AudioBlobName)
-                            .SetProperty(w => w.Sentence, word.Sentence)
-                            .SetProperty(w => w.SentenceTranslation, word.SentenceTranslation)
-                            .SetProperty(w => w.SentenceAudioBlobName, word.SentenceAudioBlobName)
-                            .SetProperty(w => w.ProcessedAt, word.ProcessedAt)
-                            .SetProperty(w => w.ReviewBox, word.ReviewBox)
-                            .SetProperty(w => w.DueAt, word.DueAt);
-                    }
-                },
-                cancellationToken);
+                        s.SetProperty(w => w.Ukrainian, word.Ukrainian).SetProperty(w => w.Translation, word.Translation);
+                        if (isNewWord)
+                        {
+                            s.SetProperty(w => w.AudioBlobName, word.AudioBlobName)
+                                .SetProperty(w => w.Sentence, word.Sentence)
+                                .SetProperty(w => w.SentenceTranslation, word.SentenceTranslation)
+                                .SetProperty(w => w.SentenceAudioBlobName, word.SentenceAudioBlobName)
+                                .SetProperty(w => w.ProcessedAt, word.ProcessedAt);
+                        }
+                    },
+                    cancellationToken);
+                if (updated > 0 && isNewWord)
+                {
+                    await db.WordReviews.Where(r => r.WordId == word.Id).ExecuteDeleteAsync(cancellationToken);
+                }
+
+                await transaction.CommitAsync(cancellationToken);
+                return updated;
+            });
             return rows > 0 ? UpdateResult.Saved : UpdateResult.NotFound;
         }
         // ExecuteUpdate throws the SqlException itself, not a DbUpdateException.
