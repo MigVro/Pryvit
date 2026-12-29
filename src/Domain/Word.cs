@@ -38,6 +38,12 @@ public class Word
             ProcessedAt = null;
         }
 
+        // An emptied translation is made again, so the word isn't done.
+        if (translation is null)
+        {
+            ProcessedAt = null;
+        }
+
         Ukrainian = ukrainian;
         Translation = translation;
         return isNewWord;

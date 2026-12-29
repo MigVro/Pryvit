@@ -437,5 +437,25 @@ public class WordsEndpointTests(ApiFactory factory)
         Assert.Equal(["сил", "сад"], words!.Select(w => w.Ukrainian));
     }
 
+    [Fact]
+    public async Task Edit_EmptiedTranslation_LeavesTheWordUnfinished()
+    {
+        var client = ClientForNewUser();
+        var word = await ReadAsync(await client.PostAsJsonAsync("/words", new AddWordRequest("гора", "mountain")));
+        using (var scope = factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IWordRepository>()
+                .SetProcessedAsync(word.Id, "гора", DateTime.UtcNow, CancellationToken.None);
+        }
+
+        var url = $"/words/{word.Id}";
+        var kept = await ReadAsync(await client.PutAsJsonAsync(url, new EditWordRequest("гора", "a mountain")));
+        var emptied = await ReadAsync(await client.PutAsJsonAsync(url, new EditWordRequest("гора", null)));
+
+        Assert.True(kept.IsProcessed);
+        Assert.False(emptied.IsProcessed);
+        Assert.False((await client.GetFromJsonAsync<List<WordResponse>>("/words"))!.Single().IsProcessed);
+    }
+
     private HttpClient ClientForNewUser() => factory.CreateClient(ApiFactory.CreateToken(Guid.NewGuid()));
 }

@@ -123,6 +123,10 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
                                 .SetProperty(w => w.SentenceAudioBlobName, word.SentenceAudioBlobName)
                                 .SetProperty(w => w.ProcessedAt, word.ProcessedAt);
                         }
+                        else if (word.Translation is null)
+                        {
+                            s.SetProperty(w => w.ProcessedAt, (DateTime?)null);
+                        }
                     },
                     cancellationToken);
                 if (updated > 0 && isNewWord)
