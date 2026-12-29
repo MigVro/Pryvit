@@ -68,7 +68,8 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
     setSaving(true)
     try {
       const response = await callApi(`/words/${word.id}/review`, 'POST', { knewIt, direction })
-      if (!response.ok) {
+      // 404: the word was deleted elsewhere, so its card leaves the round like a graded one.
+      if (!response.ok && response.status !== 404) {
         throw new Error(`Saving the answer failed: API returned ${response.status}`)
       }
       const rest = cards!.filter((card) => card.id !== word.id)
