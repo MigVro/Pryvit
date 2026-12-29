@@ -185,17 +185,20 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
     )
   }
 
-  const correct = normalize(typed) === normalize(word.ukrainian)
   // A word without audio is shown, so it can still be reviewed.
   const heardOnly = direction === 'listening' && !shown && word.hasAudio
-  // Exact matches only, so an inflected form isn't found; without a gap the card is asked as EN → UK.
+  // Without a stored form an inflected word isn't found; without a gap the card is asked as EN → UK.
+  const form = word.sentenceForm ?? word.ukrainian
   let gapped: string | undefined
   if (direction === 'fill' && word.sentence) {
     const letter = "[\\p{L}\\p{M}'’‘ʼ`-]"
-    const exact = word.ukrainian.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’‘ʼ`]/g, "['’‘ʼ`]")
+    const exact = form.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’‘ʼ`]/g, "['’‘ʼ`]")
     const result = word.sentence.replace(new RegExp(`(?<!${letter})${exact}(?!${letter})`, 'giu'), '_____')
     gapped = result === word.sentence ? undefined : result
   }
+  // A gap takes only the form the sentence uses.
+  const expected = gapped ? form : word.ukrainian
+  const correct = normalize(typed) === normalize(expected)
   const playButton = word.hasAudio && (
     <Button variant="subtle" onClick={() => run('Playing audio', () => playAudio(word))}>
       Play
@@ -287,6 +290,11 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
               <Text c={correct ? 'green' : 'red'} role="status" ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
                 {correct ? 'Correct' : `Wrong, you typed: ${typed}`}
               </Text>
+              {normalize(expected) !== normalize(word.ukrainian) && (
+                <Text ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
+                  In this sentence: <span lang="uk">{expected}</span>
+                </Text>
+              )}
               {playButton}
             </>
           ) : (

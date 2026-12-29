@@ -30,6 +30,7 @@ export type Word = {
   hasAudio: boolean
   sentence: string | null
   sentenceTranslation: string | null
+  sentenceForm?: string | null
   hasSentenceAudio: boolean
   isProcessed: boolean
   groups: string[]
