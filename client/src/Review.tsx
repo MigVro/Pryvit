@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button, Group, SegmentedControl, Select, Stack, Text, TextInput } from '@mantine/core'
 import type { Word } from './App.tsx'
-import { normalize } from './normalize.ts'
+import { gap, normalize } from './normalize.ts'
 
 type Props = {
   callApi: (path: string, method?: string, body?: unknown) => Promise<Response>
@@ -189,13 +189,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
   const heardOnly = direction === 'listening' && !shown && word.hasAudio
   // Without a stored form an inflected word isn't found; without a gap the card is asked as EN → UK.
   const form = word.sentenceForm ?? word.ukrainian
-  let gapped: string | undefined
-  if (direction === 'fill' && word.sentence) {
-    const letter = "[\\p{L}\\p{M}'’‘ʼ`-]"
-    const exact = form.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’‘ʼ`]/g, "['’‘ʼ`]")
-    const result = word.sentence.replace(new RegExp(`(?<!${letter})${exact}(?!${letter})`, 'giu'), '_____')
-    gapped = result === word.sentence ? undefined : result
-  }
+  const gapped = direction === 'fill' && word.sentence ? gap(word.sentence, form) : undefined
   // A gap takes only the form the sentence uses.
   const expected = gapped ? form : word.ukrainian
   const correct = normalize(typed) === normalize(expected)
