@@ -13,6 +13,7 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
     public async Task<IReadOnlyList<Word>> ListAsync(Guid ownerId, CancellationToken cancellationToken) =>
         await db.Words
             .AsNoTracking()
+            .Include(w => w.Groups)
             .Where(w => w.OwnerId == ownerId)
             .OrderByDescending(w => w.CreatedAt).ThenByDescending(w => w.Id)
             .ToListAsync(cancellationToken);
@@ -21,6 +22,7 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
         Guid ownerId, DateTime now, int limit, CancellationToken cancellationToken) =>
         await db.Words
             .AsNoTracking()
+            .Include(w => w.Groups)
             .Where(w => w.OwnerId == ownerId && w.Translation != null && (w.DueAt == null || w.DueAt <= now))
             // A new word has waited since it was added, so new words don't crowd out overdue ones.
             .OrderBy(w => w.DueAt ?? w.CreatedAt).ThenBy(w => w.Id)
@@ -36,6 +38,8 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
 
     public async Task<bool> AddAsync(Word word, CancellationToken cancellationToken)
     {
+        word.Groups = await FindOrCreateGroupsAsync(
+            word.OwnerId, word.Groups.Select(g => g.Name).ToList(), cancellationToken);
         db.Words.Add(word);
         try
         {
@@ -86,7 +90,44 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
             .ExecuteDeleteAsync(cancellationToken) > 0;
 
     public async Task<Word?> GetAsync(int id, CancellationToken cancellationToken) =>
-        await db.Words.AsNoTracking().FirstOrDefaultAsync(w => w.Id == id, cancellationToken);
+        await db.Words.AsNoTracking().Include(w => w.Groups).FirstOrDefaultAsync(w => w.Id == id, cancellationToken);
+
+    public async Task<bool> SetGroupsAsync(Word word, IReadOnlyList<string> names, CancellationToken cancellationToken)
+    {
+        var stored = await db.Words
+            .Include(w => w.Groups)
+            .FirstOrDefaultAsync(w => w.Id == word.Id && w.OwnerId == word.OwnerId, cancellationToken);
+        if (stored is null)
+        {
+            return false;
+        }
+
+        var groups = await FindOrCreateGroupsAsync(word.OwnerId, names, cancellationToken);
+        stored.Groups.RemoveAll(g => !groups.Contains(g));
+        stored.Groups.AddRange(groups.Except(stored.Groups).ToList());
+        await db.SaveChangesAsync(cancellationToken);
+        word.Groups = stored.Groups;
+        return true;
+    }
+
+    // shortcut: two requests creating the same new group at once fail one (on add, as a false duplicate word); retry if seen.
+    private async Task<List<WordGroup>> FindOrCreateGroupsAsync(
+        Guid ownerId, IReadOnlyList<string> names, CancellationToken cancellationToken)
+    {
+        if (names.Count == 0)
+        {
+            return [];
+        }
+
+        var groups = await db.WordGroups
+            .Where(g => g.OwnerId == ownerId && names.Contains(g.Name))
+            .ToListAsync(cancellationToken);
+        // Case-insensitive, like the database's unique index.
+        groups.AddRange(names
+            .Except(groups.Select(g => g.Name), StringComparer.OrdinalIgnoreCase)
+            .Select(name => new WordGroup { OwnerId = ownerId, Name = name }));
+        return groups;
+    }
 
     public async Task SetTranslationAsync(
         int id, string ukrainian, string translation, CancellationToken cancellationToken) =>

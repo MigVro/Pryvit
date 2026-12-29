@@ -194,6 +194,49 @@ public class WordsEndpointTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Groups_AreCreatedOnceReplacedOnlyWhenSentAndSurviveANewText()
+    {
+        var client = ClientForNewUser();
+        var first = await ReadAsync(await client.PostAsJsonAsync("/words",
+            new AddWordRequest("суп", null, Groups: [" Food ", "food", " "])));
+        var second = await ReadAsync(await client.PostAsJsonAsync("/words",
+            new AddWordRequest("сік", null, Groups: ["FOOD", "Drinks"])));
+        Assert.Equal(["Food"], first.Groups);
+        Assert.Equal(["Drinks", "Food"], second.Groups);
+
+        var url = $"/words/{second.Id}";
+        var renamed = await ReadAsync(await client.PutAsJsonAsync(url, new EditWordRequest("вода", null)));
+        Assert.Equal(["Drinks", "Food"], renamed.Groups);
+
+        var swapped = await ReadAsync(await client.PutAsJsonAsync(url,
+            new EditWordRequest("вода", null, ["food", "Home"])));
+        Assert.Equal(["Food", "Home"], swapped.Groups);
+
+        var cleared = await ReadAsync(await client.PutAsJsonAsync(url, new EditWordRequest("вода", null, [])));
+        Assert.Empty(cleared.Groups);
+        var listed = await client.GetFromJsonAsync<List<WordResponse>>("/words");
+        Assert.Equal(["Food"], listed!.Single(w => w.Id == first.Id).Groups);
+    }
+
+    [Fact]
+    public async Task Groups_BelongToOneOwnerAndHaveALimitedName()
+    {
+        var owner = ClientForNewUser();
+        await owner.PostAsJsonAsync("/words", new AddWordRequest("дуб", null, Groups: ["Nature"]));
+        var other = await ReadAsync(await ClientForNewUser().PostAsJsonAsync("/words",
+            new AddWordRequest("дуб", null, Groups: ["nature"])));
+        Assert.Equal(["nature"], other.Groups);
+
+        var tooLong = await owner.PostAsJsonAsync("/words",
+            new AddWordRequest("клен", null, Groups: [new string('a', WordGroup.MaxNameLength + 1)]));
+        Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
+        Assert.Single((await owner.GetFromJsonAsync<List<WordResponse>>("/words"))!);
+    }
+
+    private static async Task<WordResponse> ReadAsync(HttpResponseMessage response) =>
+        (await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<WordResponse>())!;
+
+    [Fact]
     public async Task Delete_RemovesOnlyTheOwnersWord()
     {
         var owner = ClientForNewUser();

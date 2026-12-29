@@ -8,6 +8,7 @@ import {
   Select,
   Stack,
   Tabs,
+  TagsInput,
   Text,
   TextInput,
   Title,
@@ -31,11 +32,13 @@ export type Word = {
   sentenceTranslation: string | null
   hasSentenceAudio: boolean
   isProcessed: boolean
+  groups: string[]
 }
 
 // The worker marks a word processed when it has done all it can, including what it skipped.
 const pollIntervalMs = 2000
 const pollAttempts = 30
+const maxGroupNameLength = 50
 
 export default function App() {
   const { instance, accounts } = useMsal()
@@ -49,6 +52,8 @@ export default function App() {
   const redirecting = useRef<Promise<void>>(undefined)
   const [ukrainian, setUkrainian] = useState('')
   const [translation, setTranslation] = useState('')
+  // Kept after adding, so several words can go into the same group.
+  const [groups, setGroups] = useState<string[]>([])
   const [error, setError] = useState<string>()
   const [adding, setAdding] = useState(false)
   // Held here so the Read tab keeps its text while another tab is open.
@@ -57,7 +62,7 @@ export default function App() {
   const unprocessed = useRef(new Set<number>())
   const attemptsLeft = useRef(0)
   // The row being edited, holding the typed values.
-  const [editing, setEditing] = useState<{ id: number; ukrainian: string; translation: string }>()
+  const [editing, setEditing] = useState<{ id: number; ukrainian: string; translation: string; groups: string[] }>()
 
   async function callApi(path: string, method = 'GET', body?: unknown) {
     const request = { scopes: apiScopes, account }
@@ -114,8 +119,14 @@ export default function App() {
     }
   }
 
-  async function postWord(ukrainian: string, translation: string | null, sentence: string | null) {
-    const response = await callApi('/words', 'POST', { ukrainian, translation, sentence })
+  async function postWord(body: {
+    ukrainian: string
+    translation: string | null
+    sentence: string | null
+    groups?: string[]
+  }) {
+    const { ukrainian } = body
+    const response = await callApi('/words', 'POST', body)
     if (response.status === 409) {
       throw new Error(`"${ukrainian.trim()}" is already in your list.`)
     }
@@ -131,7 +142,7 @@ export default function App() {
     setAdding(true)
     // Cleared before polling, so the next word can be added while this one is processed.
     try {
-      added = await postWord(ukrainian, translation || null, null)
+      added = await postWord({ ukrainian, translation: translation || null, sentence: null, groups })
       setUkrainian('')
       setTranslation('')
     } finally {
@@ -142,7 +153,7 @@ export default function App() {
   }
 
   async function addReadWord(word: string, sentence: string | null) {
-    const added = await postWord(word, null, sentence)
+    const added = await postWord({ ukrainian: word, translation: null, sentence })
     await loadWords()
     void run('Loading words', () => waitForProcessing(added.id))
   }
@@ -176,12 +187,24 @@ export default function App() {
     }
   }
 
+  // A second save while one runs would add the same new group twice.
+  const savingEdit = useRef(false)
+  const [saving, setSaving] = useState(false)
+
   async function saveEdit() {
-    const { id, ukrainian, translation } = editing!
-    if (!ukrainian.trim()) {
+    const { id, ukrainian, translation, groups } = editing!
+    if (!ukrainian.trim() || savingEdit.current) {
       return
     }
-    const response = await callApi(`/words/${id}`, 'PUT', { ukrainian, translation: translation || null })
+    savingEdit.current = true
+    setSaving(true)
+    let response: Response
+    try {
+      response = await callApi(`/words/${id}`, 'PUT', { ukrainian, translation: translation || null, groups })
+    } finally {
+      savingEdit.current = false
+      setSaving(false)
+    }
     if (response.status === 409) {
       throw new Error(`"${ukrainian.trim()}" is already in your list.`)
     }
@@ -248,6 +271,8 @@ export default function App() {
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountId])
+
+  const groupNames = [...new Set(words?.flatMap((word) => word.groups))].sort()
 
   function submitWord(event: FormEvent) {
     event.preventDefault()
@@ -321,6 +346,13 @@ export default function App() {
                       value={translation}
                       onChange={(e) => setTranslation(e.currentTarget.value)}
                     />
+                    <TagsInput
+                      label="Groups"
+                      data={groupNames}
+                      value={groups}
+                      onChange={setGroups}
+                      maxLength={maxGroupNameLength}
+                    />
                     <Button type="submit" loading={adding}>
                       Add
                     </Button>
@@ -358,10 +390,19 @@ export default function App() {
                             onChange={(e) => setEditing({ ...editing, translation: e.currentTarget.value })}
                             onKeyDown={onEditKey}
                           />
+                          <TagsInput
+                            aria-label="Groups"
+                            placeholder="Groups"
+                            data={groupNames}
+                            value={editing.groups}
+                            onChange={(groups) => setEditing((current) => current && { ...current, groups })}
+                            maxLength={maxGroupNameLength}
+                          />
                           <Group gap="xs">
                             <Button
                               size="compact-sm"
                               disabled={!editing.ukrainian.trim()}
+                              loading={saving}
                               onClick={() => run('Saving the word', saveEdit)}
                             >
                               Save
@@ -378,6 +419,11 @@ export default function App() {
                             {word.translation && (
                               <Text size="sm" c="dimmed">
                                 {word.translation}
+                              </Text>
+                            )}
+                            {word.groups.length > 0 && (
+                              <Text size="xs" c="dimmed">
+                                {word.groups.join(', ')}
                               </Text>
                             )}
                             {!word.isProcessed && (!word.translation || !word.hasAudio) && (
@@ -416,6 +462,7 @@ export default function App() {
                                   id: word.id,
                                   ukrainian: word.ukrainian,
                                   translation: word.translation ?? '',
+                                  groups: word.groups,
                                 })
                               }
                             >

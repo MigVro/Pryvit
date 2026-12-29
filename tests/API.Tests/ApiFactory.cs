@@ -69,6 +69,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // The test login may not create databases, so Pryvit_Test must exist; it's emptied, not dropped.
         await db.Database.MigrateAsync();
         await db.Words.ExecuteDeleteAsync();
+        await db.WordGroups.ExecuteDeleteAsync();
     }
 
     Task IAsyncLifetime.DisposeAsync() => Task.CompletedTask;

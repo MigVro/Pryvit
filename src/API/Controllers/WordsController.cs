@@ -17,17 +17,20 @@ public class WordsController(
     public record AddWordRequest(
         [Required, MaxLength(Word.MaxTextLength)] string Ukrainian,
         [MaxLength(Word.MaxTextLength)] string? Translation,
-        string? Sentence = null);
+        string? Sentence = null,
+        string[]? Groups = null);
 
     public record EditWordRequest(
         [Required, MaxLength(Word.MaxTextLength)] string Ukrainian,
-        [MaxLength(Word.MaxTextLength)] string? Translation);
+        [MaxLength(Word.MaxTextLength)] string? Translation,
+        // Null leaves the word's groups as they are.
+        string[]? Groups = null);
 
     // Nullable so a missing value is a 400 instead of "didn't know it".
     public record ReviewRequest([Required] bool? KnewIt);
 
     public record WordResponse(int Id, string Ukrainian, string? Translation, DateTime CreatedAt, bool HasAudio,
-        string? Sentence, string? SentenceTranslation, bool HasSentenceAudio, bool IsProcessed);
+        string? Sentence, string? SentenceTranslation, bool HasSentenceAudio, bool IsProcessed, string[] Groups);
 
     [HttpGet]
     public async Task<IEnumerable<WordResponse>> List(CancellationToken cancellationToken) =>
@@ -63,12 +66,19 @@ public class WordsController(
             sentence = null;
         }
 
+        var groups = CleanGroupNames(request.Groups ?? []);
+        if (groups is null)
+        {
+            return GroupNameTooLong();
+        }
+
         var word = new Word
         {
             OwnerId = OwnerId,
             Ukrainian = request.Ukrainian.Trim(),
             Translation = string.IsNullOrWhiteSpace(request.Translation) ? null : request.Translation.Trim(),
             Sentence = sentence,
+            Groups = groups.Select(name => new WordGroup { OwnerId = OwnerId, Name = name }).ToList(),
             CreatedAt = clock.GetUtcNow().UtcDateTime,
         };
 
@@ -92,6 +102,12 @@ public class WordsController(
             return NotFound();
         }
 
+        var groups = request.Groups is null ? null : CleanGroupNames(request.Groups);
+        if (request.Groups is not null && groups is null)
+        {
+            return GroupNameTooLong();
+        }
+
         var isNewWord = word.Edit(request.Ukrainian.Trim(),
             string.IsNullOrWhiteSpace(request.Translation) ? null : request.Translation.Trim());
 
@@ -105,6 +121,12 @@ public class WordsController(
         {
             logger.LogInformation("Word {Ukrainian} already exists for owner {OwnerId}", word.Ukrainian, word.OwnerId);
             return Conflict();
+        }
+
+        if (groups is not null && !await words.SetGroupsAsync(word, groups, cancellationToken))
+        {
+            logger.LogWarning("Word {WordId} was deleted while it was edited; its groups were not saved", word.Id);
+            return NotFound();
         }
 
         logger.LogInformation("Word {WordId} edited", word.Id);
@@ -176,6 +198,23 @@ public class WordsController(
         return File(stream, "audio/mpeg");
     }
 
+    // Trimmed, without blanks and repeats; null when a name is too long.
+    private static List<string>? CleanGroupNames(string[] names)
+    {
+        var cleaned = names
+            .Select(name => name?.Trim() ?? "")
+            .Where(name => name.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return cleaned.Any(name => name.Length > WordGroup.MaxNameLength) ? null : cleaned;
+    }
+
+    private ActionResult GroupNameTooLong()
+    {
+        ModelState.AddModelError("Groups", $"A group name is at most {WordGroup.MaxNameLength} characters.");
+        return ValidationProblem(ModelState);
+    }
+
     // The word is saved either way; if the queue fails it just stays without translation and audio.
     private async Task TryEnqueueAsync(int wordId, CancellationToken cancellationToken)
     {
@@ -195,5 +234,5 @@ public class WordsController(
 
     private static WordResponse ToResponse(Word word) => new(word.Id, word.Ukrainian, word.Translation, word.CreatedAt,
         word.AudioBlobName is not null, word.Sentence, word.SentenceTranslation, word.SentenceAudioBlobName is not null,
-        word.ProcessedAt is not null);
+        word.ProcessedAt is not null, word.Groups.Select(g => g.Name).Order().ToArray());
 }

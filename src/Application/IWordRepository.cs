@@ -13,6 +13,7 @@ public interface IWordRepository
 
     Task SetReviewAsync(Word word, CancellationToken cancellationToken);
 
+    /// <summary>Saves the word in its <see cref="Word.Groups"/>, creating the names the owner doesn't have yet.</summary>
     /// <returns>False when the owner already has this word.</returns>
     Task<bool> AddAsync(Word word, CancellationToken cancellationToken);
 
@@ -21,6 +22,10 @@ public interface IWordRepository
     /// so an edit can't revert a review or audio link saved since the word was read.
     /// </summary>
     Task<UpdateResult> UpdateAsync(Word word, bool isNewWord, CancellationToken cancellationToken);
+
+    /// <summary>Puts the word in exactly these groups, creating the names the owner doesn't have yet.</summary>
+    /// <returns>False when the owner no longer has the word.</returns>
+    Task<bool> SetGroupsAsync(Word word, IReadOnlyList<string> names, CancellationToken cancellationToken);
 
     /// <returns>False when the owner has no word with this ID.</returns>
     Task<bool> DeleteAsync(int id, Guid ownerId, CancellationToken cancellationToken);

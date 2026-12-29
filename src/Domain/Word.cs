@@ -13,6 +13,7 @@ public class Word
     public required string Ukrainian { get; set; }
     public string? Translation { get; set; }
     public DateTime CreatedAt { get; set; }
+    public List<WordGroup> Groups { get; set; } = [];
     public string? AudioBlobName { get; set; }
     public string? Sentence { get; set; }
     public string? SentenceTranslation { get; set; }
