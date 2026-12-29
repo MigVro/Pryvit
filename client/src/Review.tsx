@@ -20,8 +20,9 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
   const [index, setIndex] = useState(0)
   const [shown, setShown] = useState(false)
   const [saving, setSaving] = useState(false)
-  // Reverse: the translation is shown and the Ukrainian is typed.
-  const [reverse, setReverse] = useState(() => localStorage.getItem(directionKey) === 'reverse')
+  // Reverse: the translation is shown and the Ukrainian is typed. Listening: the word is heard before it is seen.
+  const [direction, setDirection] = useState(() => localStorage.getItem(directionKey) ?? 'forward')
+  const reverse = direction === 'reverse'
   const [typed, setTyped] = useState('')
   // Off after a direction switch or Previous/Next, so focus stays on that control until a card is graded.
   const [focusPrompt, setFocusPrompt] = useState(true)
@@ -115,6 +116,8 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
   }
 
   const correct = normalize(typed) === normalize(word.ukrainian)
+  // A word without audio is shown, so it can still be reviewed.
+  const heardOnly = direction === 'listening' && !shown && word.hasAudio
   const playButton = word.hasAudio && (
     <Button variant="subtle" onClick={() => run('Playing audio', () => playAudio(word))}>
       Play
@@ -130,12 +133,13 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
     <Stack align="center">
       <SegmentedControl
         data={[
-          { value: 'forward', label: 'Ukrainian → English' },
-          { value: 'reverse', label: 'English → Ukrainian' },
+          { value: 'forward', label: 'UK → EN' },
+          { value: 'reverse', label: 'EN → UK' },
+          { value: 'listening', label: 'Listen' },
         ]}
-        value={reverse ? 'reverse' : 'forward'}
+        value={direction}
         onChange={(value) => {
-          setReverse(value === 'reverse')
+          setDirection(value)
           localStorage.setItem(directionKey, value)
           setShown(false)
           setTyped('')
@@ -158,17 +162,19 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
           {word.translation}
         </Text>
       )}
-      <Text
-        ff="heading"
-        fz="clamp(2.75rem, 12vw, 4.75rem)"
-        lh={1.15}
-        ta="center"
-        maw="100%"
-        style={{ overflowWrap: 'anywhere' }}
-        lang={reverse && !shown ? 'en' : 'uk'}
-      >
-        {reverse && !shown ? word.translation : word.ukrainian}
-      </Text>
+      {!heardOnly && (
+        <Text
+          ff="heading"
+          fz="clamp(2.75rem, 12vw, 4.75rem)"
+          lh={1.15}
+          ta="center"
+          maw="100%"
+          style={{ overflowWrap: 'anywhere' }}
+          lang={reverse && !shown ? 'en' : 'uk'}
+        >
+          {reverse && !shown ? word.translation : word.ukrainian}
+        </Text>
+      )}
       {!reverse && playButton}
       {!shown &&
         (reverse ? (
