@@ -32,4 +32,4 @@ Ideas to make Pryvit more effective. Suggested order: 1, 3, 2.
 ## Later
 
 13. **Practise the demo** (2026-12-27). Not before the app is much further along.
-14. **Check quick taps on the Read tab** (2026-12-28). Tap about 12 words quickly on the live site: all should finish and `words-poison` should stay empty. Speech F0 throttling is untested.
+14. **Check quick taps on the Read tab** (2026-12-29). Done 2026-12-29: 16 words added in 23 s were all processed, with no warnings or failures in the Worker logs (`words-poison` not read directly). All HTTP calls returned 200, so recovery from Speech F0 throttling is still untested.
