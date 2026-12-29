@@ -124,7 +124,7 @@ public class WordsController(
             return Conflict();
         }
 
-        await TryEnqueueAsync(word.Id, cancellationToken);
+        await TryEnqueueAsync(word.Id, CancellationToken.None);
 
         return StatusCode(StatusCodes.Status201Created, ToResponse(word));
     }
@@ -171,7 +171,7 @@ public class WordsController(
         if (word.Translation is null || word.AudioBlobName is null || word.SentenceTranslation is null
             || word.SentenceAudioBlobName is null)
         {
-            await TryEnqueueAsync(word.Id, cancellationToken);
+            await TryEnqueueAsync(word.Id, CancellationToken.None);
         }
 
         return Ok(ToResponse(word));
@@ -191,7 +191,7 @@ public class WordsController(
 
         // The row goes first: a failed blob delete leaves an orphan blob, never a word pointing at nothing.
         await TryDeleteAudioAsync(
-            new[] { word.AudioBlobName, word.SentenceAudioBlobName }.OfType<string>(), cancellationToken);
+            new[] { word.AudioBlobName, word.SentenceAudioBlobName }.OfType<string>(), CancellationToken.None);
         return NoContent();
     }
 
