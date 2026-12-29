@@ -1,6 +1,6 @@
 namespace Application;
 
-public record ExampleSentence(string Ukrainian, string English);
+public record ExampleSentence(string Ukrainian, string English, string? Form = null);
 
 public interface ISentenceGenerator
 {

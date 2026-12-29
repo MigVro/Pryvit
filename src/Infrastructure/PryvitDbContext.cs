@@ -18,6 +18,7 @@ public class PryvitDbContext(DbContextOptions<PryvitDbContext> options) : DbCont
             word.Property(w => w.AudioBlobName).HasMaxLength(100);
             word.Property(w => w.Sentence).HasMaxLength(Word.MaxSentenceLength);
             word.Property(w => w.SentenceTranslation).HasMaxLength(Word.MaxSentenceLength);
+            word.Property(w => w.SentenceForm).HasMaxLength(Word.MaxTextLength);
             word.Property(w => w.SentenceAudioBlobName).HasMaxLength(100);
             word.HasIndex(w => new { w.OwnerId, w.Ukrainian }).IsUnique();
             word.HasMany(w => w.Groups).WithMany();

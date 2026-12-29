@@ -62,6 +62,15 @@ public class WordProcessor(
                 return;
             }
 
+            // An unusable form costs only the gap for inflected words, so the sentence is kept.
+            if (example.Form is { } form
+                && (form.Length is 0 or > Word.MaxTextLength
+                    || !example.Ukrainian.Contains(form, StringComparison.OrdinalIgnoreCase)))
+            {
+                logger.LogWarning("Word form of word {WordId} is not usable ({Length} chars); skipped", wordId, form.Length);
+                example = example with { Form = null };
+            }
+
             await words.SetSentenceAsync(wordId, word.Ukrainian, example, cancellationToken);
             sentence = example.Ukrainian;
             logger.LogInformation("Generated sentence for word {WordId}", wordId);

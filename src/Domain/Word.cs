@@ -14,6 +14,9 @@ public class Word
     public string? AudioBlobName { get; set; }
     public string? Sentence { get; set; }
     public string? SentenceTranslation { get; set; }
+
+    /// <summary>The word as the sentence inflects it; null when unknown.</summary>
+    public string? SentenceForm { get; set; }
     public string? SentenceAudioBlobName { get; set; }
 
     /// <summary>Null until the Worker has done all it can for the word, including what it skipped as unusable.</summary>
@@ -34,6 +37,7 @@ public class Word
             AudioBlobName = null;
             Sentence = null;
             SentenceTranslation = null;
+            SentenceForm = null;
             SentenceAudioBlobName = null;
             ProcessedAt = null;
         }

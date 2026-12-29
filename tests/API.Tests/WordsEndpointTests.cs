@@ -393,6 +393,7 @@ public class WordsEndpointTests(ApiFactory factory)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(w => w.Sentence, "Минув рік.")
                 .SetProperty(w => w.SentenceTranslation, "A year passed.")
+                .SetProperty(w => w.SentenceForm, "рік")
                 .SetProperty(w => w.SentenceAudioBlobName, $"{word.Id}-sentence.mp3"));
         await client.PostAsJsonAsync($"/words/{word.Id}/review", new ReviewRequest(true, ReviewDirection.Forward));
 
@@ -414,6 +415,7 @@ public class WordsEndpointTests(ApiFactory factory)
         Assert.Null(changed.AudioBlobName);
         Assert.Null(changed.Sentence);
         Assert.Null(changed.SentenceTranslation);
+        Assert.Null(changed.SentenceForm);
         Assert.Null(changed.SentenceAudioBlobName);
         Assert.Equal(2, factory.Queue.Enqueued.Count(id => id == word.Id));
     }

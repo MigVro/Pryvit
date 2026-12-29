@@ -119,6 +119,7 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
                             s.SetProperty(w => w.AudioBlobName, word.AudioBlobName)
                                 .SetProperty(w => w.Sentence, word.Sentence)
                                 .SetProperty(w => w.SentenceTranslation, word.SentenceTranslation)
+                                .SetProperty(w => w.SentenceForm, word.SentenceForm)
                                 .SetProperty(w => w.SentenceAudioBlobName, word.SentenceAudioBlobName)
                                 .SetProperty(w => w.ProcessedAt, word.ProcessedAt);
                         }
@@ -246,7 +247,8 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
             .Where(w => w.Id == id && w.Ukrainian == ukrainian && w.Sentence == null)
             .ExecuteUpdateAsync(
                 s => s.SetProperty(w => w.Sentence, sentence.Ukrainian)
-                    .SetProperty(w => w.SentenceTranslation, sentence.English),
+                    .SetProperty(w => w.SentenceTranslation, sentence.English)
+                    .SetProperty(w => w.SentenceForm, sentence.Form),
                 cancellationToken);
 
     public async Task SetSentenceTranslationAsync(

@@ -39,7 +39,8 @@ public class WordsController(
         [Required, EnumDataType(typeof(ReviewDirection))] ReviewDirection? Direction);
 
     public record WordResponse(int Id, string Ukrainian, string? Translation, DateTime CreatedAt, bool HasAudio,
-        string? Sentence, string? SentenceTranslation, bool HasSentenceAudio, bool IsProcessed, string[] Groups);
+        string? Sentence, string? SentenceTranslation, bool HasSentenceAudio, bool IsProcessed, string[] Groups,
+        string? SentenceForm);
 
     [HttpGet]
     public async Task<IEnumerable<WordResponse>> List(CancellationToken cancellationToken) =>
@@ -335,5 +336,6 @@ public class WordsController(
 
     private static WordResponse ToResponse(Word word) => new(word.Id, word.Ukrainian, word.Translation, word.CreatedAt,
         word.AudioBlobName is not null, word.Sentence, word.SentenceTranslation, word.SentenceAudioBlobName is not null,
-        word.ProcessedAt is not null, word.Groups.Select(g => g.Name).Order().ToArray());
+        word.ProcessedAt is not null, word.Groups.Select(g => g.Name).Order().ToArray(),
+        word.SentenceForm);
 }

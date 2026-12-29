@@ -59,6 +59,20 @@ public class WordProcessorTests(ApiFactory factory)
         Assert.NotNull(saved.ProcessedAt);
     }
 
+    [Theory]
+    [InlineData("кота", "кота")]
+    [InlineData("пса", null)]
+    [InlineData("", null)]
+    public async Task SentenceForm_IsKeptOnlyWhenTheSentenceHasIt(string form, string? expected)
+    {
+        var word = await AddWordAsync("кіт", translation: "cat");
+
+        await ProcessAsync(word.Id, "cat", new(new("Я бачу кота.", "I see a cat.", form)));
+
+        var saved = await GetAsync(word.Id);
+        Assert.Equal(("Я бачу кота.", expected), (saved!.Sentence, saved.SentenceForm));
+    }
+
     [Fact]
     public async Task SentenceTheWordCameWith_IsKeptTranslatedAndVoiced()
     {
