@@ -202,6 +202,25 @@ export default function App() {
     setQueued((ids) => [...ids, ...reset])
   }
 
+  async function deleteAll() {
+    const answer = window.prompt('This deletes ALL your words and groups and cannot be undone. Type DELETE to confirm.')
+    if (answer === null) {
+      return
+    }
+    if (answer !== 'DELETE') {
+      throw new Error('Nothing was deleted: type DELETE to confirm.')
+    }
+    const response = await callApi('/words', 'DELETE')
+    if (!response.ok) {
+      throw new Error(`Deleting everything failed: API returned ${response.status}`)
+    }
+    // Cleared so the next save doesn't bring back a deleted group.
+    setGroups([])
+    setFilter(null)
+    setEditing(undefined)
+    await Promise.all([loadWords(), loadGroups()])
+  }
+
   async function postWord(body: {
     ukrainian: string
     translation: string | null
@@ -618,6 +637,18 @@ export default function App() {
                     </Box>
                   ))}
                 </Box>
+                {(!!words?.length || allGroups.length > 0) && (
+                  <Group justify="flex-end" mt="xl">
+                    <Button
+                      variant="subtle"
+                      color="red"
+                      size="compact-sm"
+                      onClick={() => run('Deleting everything', deleteAll)}
+                    >
+                      Delete all words
+                    </Button>
+                  </Group>
+                )}
               </Stack>
             </Tabs.Panel>
             <Tabs.Panel value="read">

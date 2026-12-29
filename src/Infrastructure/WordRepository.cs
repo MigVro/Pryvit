@@ -136,6 +136,21 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
             .Where(w => w.Id == id && w.OwnerId == ownerId)
             .ExecuteDeleteAsync(cancellationToken) > 0;
 
+    public async Task<IReadOnlyList<string>> DeleteAllAsync(Guid ownerId, CancellationToken cancellationToken)
+    {
+        var words = db.Words.Where(w => w.OwnerId == ownerId);
+        var blobNames = await words
+            .Select(w => new { w.AudioBlobName, w.SentenceAudioBlobName })
+            .ToListAsync(cancellationToken);
+        await words.ExecuteDeleteAsync(cancellationToken);
+        // Words first: if this fails, empty groups remain and deleting again removes them.
+        await db.WordGroups.Where(g => g.OwnerId == ownerId).ExecuteDeleteAsync(cancellationToken);
+        return blobNames
+            .SelectMany(w => new[] { w.AudioBlobName, w.SentenceAudioBlobName })
+            .OfType<string>()
+            .ToList();
+    }
+
     public async Task<Word?> GetAsync(int id, CancellationToken cancellationToken) =>
         await db.Words.AsNoTracking().Include(w => w.Groups).FirstOrDefaultAsync(w => w.Id == id, cancellationToken);
 

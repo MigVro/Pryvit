@@ -50,6 +50,10 @@ public interface IWordRepository
     /// <returns>False when the owner has no word with this ID.</returns>
     Task<bool> DeleteAsync(int id, Guid ownerId, CancellationToken cancellationToken);
 
+    /// <summary>Deletes all the owner's words and groups.</summary>
+    /// <returns>The audio blobs the deleted words pointed to.</returns>
+    Task<IReadOnlyList<string>> DeleteAllAsync(Guid ownerId, CancellationToken cancellationToken);
+
     Task<Word?> GetAsync(int id, CancellationToken cancellationToken);
 
     /// <summary>

@@ -302,6 +302,35 @@ public class WordsEndpointTests(ApiFactory factory)
         Assert.Equal(1, (await words.GetAsync(loose.Id, CancellationToken.None))!.ReviewBox);
     }
 
+    [Fact]
+    public async Task DeleteAll_RemovesOnlyTheOwnersWordsGroupsAndAudio()
+    {
+        var owner = ClientForNewUser();
+        var other = ClientForNewUser();
+        var mine = await ReadAsync(await owner.PostAsJsonAsync("/words",
+            new AddWordRequest("шия", "neck", Groups: ["Body"])));
+        var theirs = await ReadAsync(await other.PostAsJsonAsync("/words",
+            new AddWordRequest("шия", "neck", Groups: ["Body"])));
+        using (var scope = factory.Services.CreateScope())
+        {
+            var words = scope.ServiceProvider.GetRequiredService<IWordRepository>();
+            foreach (var id in new[] { mine.Id, theirs.Id })
+            {
+                factory.Audio.Blobs[$"{id}.mp3"] = [1];
+                await words.SetAudioAsync(id, "шия", $"{id}.mp3", CancellationToken.None);
+            }
+        }
+
+        (await owner.DeleteAsync("/words")).EnsureSuccessStatusCode();
+
+        Assert.Empty((await owner.GetFromJsonAsync<List<WordResponse>>("/words"))!);
+        Assert.Empty((await owner.GetFromJsonAsync<List<GroupResponse>>("/groups"))!);
+        Assert.DoesNotContain($"{mine.Id}.mp3", factory.Audio.Blobs.Keys);
+        Assert.Single((await other.GetFromJsonAsync<List<WordResponse>>("/words"))!);
+        Assert.Single((await other.GetFromJsonAsync<List<GroupResponse>>("/groups"))!);
+        Assert.Contains($"{theirs.Id}.mp3", factory.Audio.Blobs.Keys);
+    }
+
     private static async Task<WordResponse> ReadAsync(HttpResponseMessage response) =>
         (await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<WordResponse>())!;
 

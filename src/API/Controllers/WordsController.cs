@@ -179,18 +179,19 @@ public class WordsController(
         logger.LogInformation("Word {WordId} deleted", id);
 
         // The row goes first: a failed blob delete leaves an orphan blob, never a word pointing at nothing.
-        foreach (var blobName in new[] { word.AudioBlobName, word.SentenceAudioBlobName }.OfType<string>())
-        {
-            try
-            {
-                await audio.DeleteAsync(blobName, cancellationToken);
-            }
-            catch (Exception e)
-            {
-                logger.LogWarning(e, "Word {WordId} deleted, but its audio blob {BlobName} could not be", id, blobName);
-            }
-        }
+        await TryDeleteAudioAsync(
+            new[] { word.AudioBlobName, word.SentenceAudioBlobName }.OfType<string>(), cancellationToken);
+        return NoContent();
+    }
 
+    [HttpDelete]
+    public async Task<IActionResult> DeleteAll(CancellationToken cancellationToken)
+    {
+        var blobNames = await words.DeleteAllAsync(OwnerId, cancellationToken);
+        logger.LogInformation("All words and groups of owner {OwnerId} deleted", OwnerId);
+        // shortcut: one blob at a time inside the request; queue it if a list grows to thousands of words.
+        // Not cancelled with the request: the rows are gone, so nothing else would find these blobs.
+        await TryDeleteAudioAsync(blobNames, CancellationToken.None);
         return NoContent();
     }
 
@@ -288,6 +289,21 @@ public class WordsController(
     {
         ModelState.AddModelError("Groups", $"A group name is at most {WordGroup.MaxNameLength} characters.");
         return ValidationProblem(ModelState);
+    }
+
+    private async Task TryDeleteAudioAsync(IEnumerable<string> blobNames, CancellationToken cancellationToken)
+    {
+        foreach (var blobName in blobNames)
+        {
+            try
+            {
+                await audio.DeleteAsync(blobName, cancellationToken);
+            }
+            catch (Exception e)
+            {
+                logger.LogWarning(e, "Audio blob {BlobName} of a deleted word could not be deleted", blobName);
+            }
+        }
     }
 
     // The word is saved either way; if the queue fails it just stays without translation and audio.
