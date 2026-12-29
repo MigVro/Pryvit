@@ -21,8 +21,9 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
   const [shown, setShown] = useState(false)
   const [saving, setSaving] = useState(false)
   // Reverse: the translation is shown and the Ukrainian is typed. Listening: the word is heard before it is seen.
+  // Fill in: the word is typed into a gap in its sentence.
   const [direction, setDirection] = useState(() => localStorage.getItem(directionKey) ?? 'forward')
-  const reverse = direction === 'reverse'
+  const typing = direction === 'reverse' || direction === 'fill'
   const [typed, setTyped] = useState('')
   // Off after a direction switch or Previous/Next, so focus stays on that control until a card is graded.
   const [focusPrompt, setFocusPrompt] = useState(true)
@@ -118,6 +119,14 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
   const correct = normalize(typed) === normalize(word.ukrainian)
   // A word without audio is shown, so it can still be reviewed.
   const heardOnly = direction === 'listening' && !shown && word.hasAudio
+  // Exact matches only, so an inflected form isn't found; without a gap the card is asked as EN → UK.
+  let gapped: string | undefined
+  if (direction === 'fill' && word.sentence) {
+    const letter = "[\\p{L}\\p{M}'’‘ʼ`-]"
+    const exact = word.ukrainian.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’‘ʼ`]/g, "['’‘ʼ`]")
+    const result = word.sentence.replace(new RegExp(`(?<!${letter})${exact}(?!${letter})`, 'giu'), '_____')
+    gapped = result === word.sentence ? undefined : result
+  }
   const playButton = word.hasAudio && (
     <Button variant="subtle" onClick={() => run('Playing audio', () => playAudio(word))}>
       Play
@@ -136,6 +145,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
           { value: 'forward', label: 'UK → EN' },
           { value: 'reverse', label: 'EN → UK' },
           { value: 'listening', label: 'Listen' },
+          { value: 'fill', label: 'Fill in' },
         ]}
         value={direction}
         onChange={(value) => {
@@ -157,12 +167,22 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
           Next
         </Button>
       </Group>
-      {reverse && shown && (
+      {typing && shown && (
         <Text c="dimmed" ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
           {word.translation}
         </Text>
       )}
-      {!heardOnly && (
+      {gapped && !shown && (
+        <Stack align="center" gap={4}>
+          <Text lang="uk" ta="center" ff="heading" size="xl" maw="100%" style={{ overflowWrap: 'anywhere' }}>
+            {gapped}
+          </Text>
+          <Text c="dimmed" ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
+            {word.translation}
+          </Text>
+        </Stack>
+      )}
+      {!heardOnly && !(gapped && !shown) && (
         <Text
           ff="heading"
           fz="clamp(2.75rem, 12vw, 4.75rem)"
@@ -170,14 +190,14 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
           ta="center"
           maw="100%"
           style={{ overflowWrap: 'anywhere' }}
-          lang={reverse && !shown ? 'en' : 'uk'}
+          lang={typing && !shown ? 'en' : 'uk'}
         >
-          {reverse && !shown ? word.translation : word.ukrainian}
+          {typing && !shown ? word.translation : word.ukrainian}
         </Text>
       )}
-      {!reverse && playButton}
+      {!typing && playButton}
       {!shown &&
-        (reverse ? (
+        (typing ? (
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -207,7 +227,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
         ))}
       {shown && (
         <>
-          {reverse ? (
+          {typing ? (
             <>
               <Text c={correct ? 'green' : 'red'} role="status" ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
                 {correct ? 'Correct' : `Wrong, you typed: ${typed}`}
@@ -235,7 +255,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords }
             </Stack>
           )}
           <Group>
-            {!reverse ? (
+            {!typing ? (
               <>
                 {gradeButton('Knew it', 'green', true)}
                 {gradeButton("Didn't", 'red', false)}
