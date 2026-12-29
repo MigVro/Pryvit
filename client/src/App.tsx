@@ -51,6 +51,8 @@ export default function App() {
   // The group the word list is filtered to; null shows every word.
   const [filter, setFilter] = useState<string | null>(null)
   const [tab, setTab] = useState<string | null>('review')
+  // Words made due since the Words tab was opened, to show the click worked.
+  const [queued, setQueued] = useState<number[]>([])
   // The words list and the review load together; a second sign-in redirect while one is starting would fail.
   const redirecting = useRef<Promise<void>>(undefined)
   const [ukrainian, setUkrainian] = useState('')
@@ -169,6 +171,35 @@ export default function App() {
     }
     setFilter(null)
     await changeGroup(group.name, null)
+  }
+
+  async function reviewAgain(word: Word) {
+    const response = await callApi(`/words/${word.id}/review-again`, 'POST')
+    if (response.status === 404) {
+      await loadWords()
+      throw new Error('That word was deleted.')
+    }
+    if (!response.ok) {
+      throw new Error(`Queueing the word failed: API returned ${response.status}`)
+    }
+    setQueued((ids) => [...ids, word.id])
+  }
+
+  async function resetGroup(group: { id: number; name: string }) {
+    if (!window.confirm(`Reset the review progress of every word in "${group.name}"? This cannot be undone.`)) {
+      return
+    }
+    const response = await callApi(`/groups/${group.id}/reset`, 'POST')
+    if (response.status === 404) {
+      setFilter(null)
+      await changeGroup(group.name, null)
+      throw new Error('That group was deleted.')
+    }
+    if (!response.ok) {
+      throw new Error(`Resetting the group failed: API returned ${response.status}`)
+    }
+    const reset = words?.filter((word) => word.groups.includes(group.name)).map((word) => word.id) ?? []
+    setQueued((ids) => [...ids, ...reset])
   }
 
   async function postWord(body: {
@@ -379,7 +410,14 @@ export default function App() {
         </UnauthenticatedTemplate>
         <AuthenticatedTemplate>
           {/* Unmounting the hidden tab makes Review fetch the due words each time it's opened. */}
-          <Tabs value={tab} onChange={setTab} keepMounted={false}>
+          <Tabs
+            value={tab}
+            onChange={(value) => {
+              setTab(value)
+              setQueued([])
+            }}
+            keepMounted={false}
+          >
             <Tabs.List mb="md">
               <Tabs.Tab value="review">Review</Tabs.Tab>
               <Tabs.Tab value="words">Words</Tabs.Tab>
@@ -434,6 +472,9 @@ export default function App() {
                       <>
                         <Button variant="default" onClick={() => run('Renaming the group', () => renameGroup(filterGroup))}>
                           Rename
+                        </Button>
+                        <Button variant="default" onClick={() => run('Resetting the group', () => resetGroup(filterGroup))}>
+                          Reset progress
                         </Button>
                         <Button
                           variant="subtle"
@@ -515,7 +556,7 @@ export default function App() {
                               </Text>
                             )}
                           </Box>
-                          <Group gap="xs" wrap="nowrap">
+                          <Group gap="xs">
                             {word.hasAudio && (
                               <Button
                                 size="compact-sm"
@@ -534,6 +575,17 @@ export default function App() {
                                 onClick={() => run('Playing audio', () => playAudio(word, 'sentence-audio'))}
                               >
                                 Sentence
+                              </Button>
+                            )}
+                            {word.translation && (
+                              <Button
+                                size="compact-sm"
+                                variant="subtle"
+                                aria-label={`Review ${word.ukrainian} again`}
+                                disabled={queued.includes(word.id)}
+                                onClick={() => run('Queueing the word', () => reviewAgain(word))}
+                              >
+                                {queued.includes(word.id) ? 'Queued' : 'Again'}
                               </Button>
                             )}
                             <Button

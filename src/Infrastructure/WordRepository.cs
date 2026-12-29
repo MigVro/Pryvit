@@ -44,6 +44,18 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
                 s => s.SetProperty(w => w.ReviewBox, word.ReviewBox).SetProperty(w => w.DueAt, word.DueAt),
                 cancellationToken);
 
+    public async Task<bool> MakeDueAsync(int id, Guid ownerId, CancellationToken cancellationToken) =>
+        await db.Words
+            .Where(w => w.Id == id && w.OwnerId == ownerId)
+            .ExecuteUpdateAsync(s => s.SetProperty(w => w.DueAt, (DateTime?)null), cancellationToken) > 0;
+
+    public async Task<int> ResetGroupAsync(int groupId, Guid ownerId, CancellationToken cancellationToken) =>
+        await db.Words
+            .Where(w => w.OwnerId == ownerId && w.Groups.Any(g => g.Id == groupId))
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(w => w.ReviewBox, 0).SetProperty(w => w.DueAt, (DateTime?)null),
+                cancellationToken);
+
     public async Task<bool> AddAsync(Word word, CancellationToken cancellationToken)
     {
         word.Groups = await FindOrCreateGroupsAsync(

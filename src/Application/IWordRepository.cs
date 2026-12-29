@@ -16,6 +16,14 @@ public interface IWordRepository
 
     Task SetReviewAsync(Word word, CancellationToken cancellationToken);
 
+    /// <summary>Makes the word due like a new one, keeping its box.</summary>
+    /// <returns>False when the owner has no word with this ID.</returns>
+    Task<bool> MakeDueAsync(int id, Guid ownerId, CancellationToken cancellationToken);
+
+    /// <summary>Takes every word of the owner's group back to box 0, due like a new one.</summary>
+    /// <returns>The number of words reset.</returns>
+    Task<int> ResetGroupAsync(int groupId, Guid ownerId, CancellationToken cancellationToken);
+
     /// <summary>Saves the word in its <see cref="Word.Groups"/>, creating the names the owner doesn't have yet.</summary>
     /// <returns>False when the owner already has this word.</returns>
     Task<bool> AddAsync(Word word, CancellationToken cancellationToken);

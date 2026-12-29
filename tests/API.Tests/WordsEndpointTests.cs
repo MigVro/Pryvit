@@ -273,6 +273,35 @@ public class WordsEndpointTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, (await ClientForNewUser().GetAsync(url)).StatusCode);
     }
 
+    [Fact]
+    public async Task ReviewAgain_KeepsTheBoxAndGroupResetClearsItForTheGroupOnly()
+    {
+        var owner = ClientForNewUser();
+        var grouped = await ReadAsync(await owner.PostAsJsonAsync("/words",
+            new AddWordRequest("око", "eye", Groups: ["Face"])));
+        var loose = await ReadAsync(await owner.PostAsJsonAsync("/words", new AddWordRequest("лоб", "forehead")));
+        foreach (var id in new[] { grouped.Id, loose.Id })
+        {
+            await owner.PostAsJsonAsync($"/words/{id}/review", new ReviewRequest(true));
+        }
+
+        var face = (await owner.GetFromJsonAsync<List<GroupResponse>>("/groups"))!.Single();
+        var other = ClientForNewUser();
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await other.PostAsync($"/words/{grouped.Id}/review-again", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsync($"/groups/{face.Id}/reset", null)).StatusCode);
+        Assert.Empty((await owner.GetFromJsonAsync<List<WordResponse>>("/words/due"))!);
+
+        (await owner.PostAsync($"/words/{loose.Id}/review-again", null)).EnsureSuccessStatusCode();
+        (await owner.PostAsync($"/groups/{face.Id}/reset", null)).EnsureSuccessStatusCode();
+        Assert.Equal(2, (await owner.GetFromJsonAsync<List<WordResponse>>("/words/due"))!.Count);
+
+        using var scope = factory.Services.CreateScope();
+        var words = scope.ServiceProvider.GetRequiredService<IWordRepository>();
+        Assert.Equal(0, (await words.GetAsync(grouped.Id, CancellationToken.None))!.ReviewBox);
+        Assert.Equal(1, (await words.GetAsync(loose.Id, CancellationToken.None))!.ReviewBox);
+    }
+
     private static async Task<WordResponse> ReadAsync(HttpResponseMessage response) =>
         (await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<WordResponse>())!;
 

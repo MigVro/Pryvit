@@ -69,6 +69,18 @@ public class WordsController(
         return NoContent();
     }
 
+    [HttpPost("{id:int}/review-again")]
+    public async Task<IActionResult> ReviewAgain(int id, CancellationToken cancellationToken)
+    {
+        if (!await words.MakeDueAsync(id, OwnerId, cancellationToken))
+        {
+            return NotFound();
+        }
+
+        logger.LogInformation("Word {WordId} made due again", id);
+        return NoContent();
+    }
+
     [HttpPost]
     public async Task<IActionResult> Add(AddWordRequest request, CancellationToken cancellationToken)
     {
@@ -216,6 +228,19 @@ public class WordsController(
         }
 
         logger.LogInformation("Group {GroupId} deleted", id);
+        return NoContent();
+    }
+
+    [HttpPost("/groups/{id:int}/reset")]
+    public async Task<IActionResult> ResetGroup(int id, CancellationToken cancellationToken)
+    {
+        if ((await words.ListGroupsAsync(OwnerId, cancellationToken)).All(g => g.Id != id))
+        {
+            return NotFound();
+        }
+
+        var count = await words.ResetGroupAsync(id, OwnerId, cancellationToken);
+        logger.LogInformation("Group {GroupId} reset, {Count} words back to box 0", id, count);
         return NoContent();
     }
 
