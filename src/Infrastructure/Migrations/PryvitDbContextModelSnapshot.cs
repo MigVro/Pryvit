@@ -37,17 +37,11 @@ namespace Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<DateTime?>("DueAt")
-                        .HasColumnType("datetime2");
-
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime?>("ProcessedAt")
                         .HasColumnType("datetime2");
-
-                    b.Property<int>("ReviewBox")
-                        .HasColumnType("int");
 
                     b.Property<string>("Sentence")
                         .HasMaxLength(400)

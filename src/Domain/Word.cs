@@ -23,10 +23,6 @@ public class Word
     public DateTime? ProcessedAt { get; set; }
     public List<WordReview> Reviews { get; set; } = [];
 
-    // Unused since WordReviews; dropped once no deployed app reads them.
-    public int ReviewBox { get; set; }
-    public DateTime? DueAt { get; set; }
-
     /// <summary>A changed word is a new one to learn: it loses its audio and sentence, and saving it drops the review progress. A change of case isn't.</summary>
     /// <returns>True when it is a new word.</returns>
     public bool Edit(string ukrainian, string? translation)
