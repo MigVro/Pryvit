@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import {
   Alert,
+  Anchor,
   Box,
   Button,
   Container,
@@ -25,6 +26,8 @@ const apiScopes = [import.meta.env.VITE_API_SCOPE]
 export type Word = {
   id: number
   ukrainian: string
+  // The word with stress marks; null when none are known.
+  stressed?: string | null
   translation: string | null
   createdAt: string
   hasAudio: boolean
@@ -561,7 +564,7 @@ export default function App() {
                       ) : (
                         <Group justify="space-between" gap="xs">
                           <Box style={{ flex: '1 1 12rem', minWidth: 0, overflowWrap: 'anywhere' }}>
-                            <Text lang="uk">{word.ukrainian}</Text>
+                            <Text lang="uk">{word.stressed ?? word.ukrainian}</Text>
                             {word.translation && (
                               <Text size="sm" c="dimmed">
                                 {word.translation}
@@ -668,6 +671,17 @@ export default function App() {
               />
             </Tabs.Panel>
           </Tabs>
+          <Text size="xs" c="dimmed" ta="center">
+            Stress marks from{' '}
+            <Anchor inherit href="https://en.wiktionary.org" target="_blank" rel="noreferrer">
+              Wiktionary
+            </Anchor>{' '}
+            (
+            <Anchor inherit href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">
+              CC BY-SA 4.0
+            </Anchor>
+            )
+          </Text>
         </AuthenticatedTemplate>
       </Stack>
     </Container>

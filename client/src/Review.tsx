@@ -245,7 +245,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
           style={{ overflowWrap: 'anywhere' }}
           lang={typing && !shown ? 'en' : 'uk'}
         >
-          {typing && !shown ? word.translation : word.ukrainian}
+          {typing && !shown ? word.translation : (word.stressed ?? word.ukrainian)}
         </Text>
       )}
       {!typing && playButton}
