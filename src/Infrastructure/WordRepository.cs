@@ -206,6 +206,13 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
     public async Task<Word?> GetAsync(int id, CancellationToken cancellationToken) =>
         await db.Words.AsNoTracking().Include(w => w.Groups).FirstOrDefaultAsync(w => w.Id == id, cancellationToken);
 
+    public async Task<IReadOnlyDictionary<string, string>> GetStressFormsAsync(
+        IReadOnlyCollection<string> keys, CancellationToken cancellationToken) =>
+        await db.StressForms
+            .AsNoTracking()
+            .Where(f => keys.Contains(f.Plain))
+            .ToDictionaryAsync(f => f.Plain, f => f.Stressed, cancellationToken);
+
     public async Task<bool> SetGroupsAsync(Word word, IReadOnlyList<string> names, CancellationToken cancellationToken)
     {
         var stored = await db.Words

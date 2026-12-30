@@ -60,6 +60,10 @@ public interface IWordRepository
 
     Task<Word?> GetAsync(int id, CancellationToken cancellationToken);
 
+    /// <returns>The stressed spelling of each key that has one, see <see cref="StressForm"/>.</returns>
+    Task<IReadOnlyDictionary<string, string>> GetStressFormsAsync(
+        IReadOnlyCollection<string> keys, CancellationToken cancellationToken);
+
     /// <summary>
     /// Sets the translation only if the word still has none, so a translation the user entered meanwhile wins,
     /// and still reads <paramref name="ukrainian"/>, so an edited word doesn't get the old one's translation.

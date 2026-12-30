@@ -41,11 +41,11 @@ public class WordsController(
 
     public record WordResponse(int Id, string Ukrainian, string? Translation, DateTime CreatedAt, bool HasAudio,
         string? Sentence, string? SentenceTranslation, bool HasSentenceAudio, bool IsProcessed, string[] Groups,
-        string? SentenceForm);
+        string? SentenceForm, string? Stressed);
 
     [HttpGet]
     public async Task<IEnumerable<WordResponse>> List(CancellationToken cancellationToken) =>
-        (await words.ListAsync(OwnerId, cancellationToken)).Select(ToResponse);
+        await ToResponsesAsync(await words.ListAsync(OwnerId, cancellationToken), cancellationToken);
 
     [HttpGet("due")]
     public async Task<ActionResult<IEnumerable<WordResponse>>> Due(
@@ -60,7 +60,7 @@ public class WordsController(
         }
 
         var query = new DueWordsQuery(OwnerId, clock.GetUtcNow().UtcDateTime, ReviewSessionSize, groupId, direction!.Value);
-        return Ok((await words.ListDueAsync(query, cancellationToken)).Select(ToResponse));
+        return Ok(await ToResponsesAsync(await words.ListDueAsync(query, cancellationToken), cancellationToken));
     }
 
     [HttpPost("{id:int}/review")]
@@ -127,7 +127,7 @@ public class WordsController(
 
         await TryEnqueueAsync(word.Id, CancellationToken.None);
 
-        return StatusCode(StatusCodes.Status201Created, ToResponse(word));
+        return StatusCode(StatusCodes.Status201Created, (await ToResponsesAsync([word], CancellationToken.None))[0]);
     }
 
     [HttpPut("{id:int}")]
@@ -175,7 +175,7 @@ public class WordsController(
             await TryEnqueueAsync(word.Id, CancellationToken.None);
         }
 
-        return Ok(ToResponse(word));
+        return Ok((await ToResponsesAsync([word], CancellationToken.None))[0]);
     }
 
     [HttpDelete("{id:int}")]
@@ -335,8 +335,27 @@ public class WordsController(
     private Guid OwnerId => Guid.Parse(User.FindFirst("oid")?.Value
         ?? throw new InvalidOperationException("Access token has no oid claim."));
 
-    private static WordResponse ToResponse(Word word) => new(word.Id, word.Ukrainian, word.Translation, word.CreatedAt,
-        word.AudioBlobName is not null, word.Sentence, word.SentenceTranslation, word.SentenceAudioBlobName is not null,
-        word.ProcessedAt is not null, word.Groups.Select(g => g.Name).Order().ToArray(),
-        word.SentenceForm);
+    private async Task<List<WordResponse>> ToResponsesAsync(
+        IReadOnlyList<Word> list, CancellationToken cancellationToken)
+    {
+        IReadOnlyDictionary<string, string> forms = new Dictionary<string, string>();
+        try
+        {
+            // One lookup for the whole list.
+            var keys = list.SelectMany(w => StressForm.Keys(w.Ukrainian)).Distinct().ToList();
+            forms = await words.GetStressFormsAsync(keys, cancellationToken);
+        }
+        // Marks are a bonus: without them the words are still served, and a save isn't reported as failed.
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            logger.LogError(e, "Looking up stress marks failed");
+        }
+
+        return list.Select(word => new WordResponse(word.Id, word.Ukrainian, word.Translation, word.CreatedAt,
+                word.AudioBlobName is not null, word.Sentence, word.SentenceTranslation,
+                word.SentenceAudioBlobName is not null, word.ProcessedAt is not null,
+                word.Groups.Select(g => g.Name).Order().ToArray(), word.SentenceForm,
+                StressForm.Mark(word.Ukrainian, forms)))
+            .ToList();
+    }
 }
