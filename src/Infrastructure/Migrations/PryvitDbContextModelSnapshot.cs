@@ -22,6 +22,23 @@ namespace Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Domain.StressForm", b =>
+                {
+                    b.Property<string>("Plain")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("Stressed")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Plain");
+
+                    b.ToTable("StressForms");
+                });
+
             modelBuilder.Entity("Domain.Word", b =>
                 {
                     b.Property<int>("Id")

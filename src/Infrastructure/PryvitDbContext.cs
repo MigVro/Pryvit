@@ -8,6 +8,7 @@ public class PryvitDbContext(DbContextOptions<PryvitDbContext> options) : DbCont
     public DbSet<Word> Words => Set<Word>();
     public DbSet<WordGroup> WordGroups => Set<WordGroup>();
     public DbSet<WordReview> WordReviews => Set<WordReview>();
+    public DbSet<StressForm> StressForms => Set<StressForm>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -23,6 +24,13 @@ public class PryvitDbContext(DbContextOptions<PryvitDbContext> options) : DbCont
             word.HasIndex(w => new { w.OwnerId, w.Ukrainian }).IsUnique();
             word.HasMany(w => w.Groups).WithMany();
             word.HasMany(w => w.Reviews).WithOne().HasForeignKey(r => r.WordId);
+        });
+        modelBuilder.Entity<StressForm>(form =>
+        {
+            form.HasKey(f => f.Plain);
+            // The keys arrive normalized; a linguistic collation could treat two of them as one.
+            form.Property(f => f.Plain).HasMaxLength(StressForm.MaxLength).UseCollation("Latin1_General_100_BIN2");
+            form.Property(f => f.Stressed).HasMaxLength(StressForm.MaxLength);
         });
         modelBuilder.Entity<WordReview>().HasKey(r => new { r.WordId, r.Direction });
         modelBuilder.Entity<WordGroup>(group =>
