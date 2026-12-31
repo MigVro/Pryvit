@@ -9,6 +9,7 @@ public class PryvitDbContext(DbContextOptions<PryvitDbContext> options) : DbCont
     public DbSet<WordGroup> WordGroups => Set<WordGroup>();
     public DbSet<WordReview> WordReviews => Set<WordReview>();
     public DbSet<StressForm> StressForms => Set<StressForm>();
+    public DbSet<NounForm> NounForms => Set<NounForm>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -31,6 +32,13 @@ public class PryvitDbContext(DbContextOptions<PryvitDbContext> options) : DbCont
             // The keys arrive normalized; a linguistic collation could treat two of them as one.
             form.Property(f => f.Plain).HasMaxLength(StressForm.MaxLength).UseCollation("Latin1_General_100_BIN2");
             form.Property(f => f.Stressed).HasMaxLength(StressForm.MaxLength);
+        });
+        modelBuilder.Entity<NounForm>(form =>
+        {
+            form.HasKey(f => new { f.Lemma, f.Case, f.Number, f.Form });
+            // Lemma keeps the default collation: it is compared with Words.Ukrainian.
+            form.Property(f => f.Lemma).HasMaxLength(NounForm.MaxLength);
+            form.Property(f => f.Form).HasMaxLength(NounForm.MaxLength).UseCollation("Latin1_General_100_BIN2");
         });
         modelBuilder.Entity<WordReview>().HasKey(r => new { r.WordId, r.Direction });
         modelBuilder.Entity<WordGroup>(group =>
