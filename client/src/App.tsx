@@ -7,6 +7,7 @@ import {
   Button,
   Container,
   Group,
+  Pagination,
   Popover,
   Select,
   Stack,
@@ -50,6 +51,8 @@ export type Word = {
 const pollIntervalMs = 2000
 const pollAttempts = 30
 const maxGroupNameLength = 50
+const pageSizes = ['10', '25', '50', '100', 'All']
+const pageSizeKey = 'words.pageSize'
 
 export default function App() {
   const { instance, accounts } = useMsal()
@@ -64,6 +67,11 @@ export default function App() {
   const [tab, setTab] = useState<string | null>('review')
   // Words made due since the Words tab was opened, to show the click worked.
   const [queued, setQueued] = useState<number[]>([])
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(() => {
+    const stored = localStorage.getItem(pageSizeKey)
+    return stored && pageSizes.includes(stored) ? stored : pageSizes[0]
+  })
   // The words list and the review load together; a second sign-in redirect while one is starting would fail.
   const redirecting = useRef<Promise<void>>(undefined)
   const [ukrainian, setUkrainian] = useState('')
@@ -258,6 +266,8 @@ export default function App() {
       added = await postWord({ ukrainian, translation: translation || null, sentence: null, groups })
       setUkrainian('')
       setTranslation('')
+      // The newest word is listed first.
+      setPage(1)
     } finally {
       setAdding(false)
     }
@@ -397,6 +407,12 @@ export default function App() {
   const filterGroup = allGroups.find((group) => String(group.id) === filter)
   const listed = filterGroup ? words?.filter((word) => word.groups.includes(filterGroup.name)) : words
 
+  const perPage = pageSize === 'All' ? Infinity : Number(pageSize)
+  const totalPages = Math.max(1, Math.ceil((listed?.length ?? 0) / perPage))
+  // Deleting the last word of the last page leaves the page number too high.
+  const currentPage = Math.min(page, totalPages)
+  const pageWords = pageSize === 'All' ? listed : listed?.slice((currentPage - 1) * perPage, currentPage * perPage)
+
   function submitWord(event: FormEvent) {
     event.preventDefault()
     void run('Adding a word', addWord)
@@ -471,6 +487,10 @@ export default function App() {
             onChange={(value) => {
               setTab(value)
               setQueued([])
+              // An import may have added words while another tab was open.
+              if (value === 'words') {
+                void run('Loading words', async () => void (await Promise.all([loadWords(), loadGroups()])))
+              }
             }}
             keepMounted={false}
           >
@@ -479,6 +499,7 @@ export default function App() {
               <Tabs.Tab value="words">Words</Tabs.Tab>
               <Tabs.Tab value="read">Read</Tabs.Tab>
               <Tabs.Tab value="grammar">Grammar</Tabs.Tab>
+              <Tabs.Tab value="actions">Actions</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="words">
               <Stack>
@@ -510,8 +531,6 @@ export default function App() {
                     </Button>
                   </Group>
                 </form>
-                <ImportExport callApi={callApi} run={run} words={words} onAdded={importsAdded} />
-
                 {words === undefined && loadFailed && (
                   <Group>
                     <Button onClick={() => run('Loading words', async () => void (await Promise.all([loadWords(), loadGroups()])))}>Try again</Button>
@@ -526,7 +545,10 @@ export default function App() {
                       clearable
                       data={allGroups.map((group) => ({ value: String(group.id), label: group.name }))}
                       value={filter}
-                      onChange={setFilter}
+                      onChange={(value) => {
+                        setFilter(value)
+                        setPage(1)
+                      }}
                     />
                     {filterGroup && (
                       <>
@@ -550,7 +572,7 @@ export default function App() {
                 {filterGroup && listed?.length === 0 && <Text c="dimmed">No words in this group.</Text>}
 
                 <Box component="ul" m={0} p={0} style={{ listStyle: 'none' }}>
-                  {listed?.map((word) => (
+                  {pageWords?.map((word) => (
                     <Box
                       component="li"
                       key={word.id}
@@ -678,8 +700,43 @@ export default function App() {
                     </Box>
                   ))}
                 </Box>
+                {(listed?.length ?? 0) > Number(pageSizes[0]) && (
+                  <Group justify="space-between">
+                    <Group gap="xs">
+                      <Text size="sm" fw={700}>
+                        Rows
+                      </Text>
+                      <Select
+                        aria-label="Rows per page"
+                        size="xs"
+                        w={80}
+                        allowDeselect={false}
+                        data={pageSizes}
+                        value={pageSize}
+                        onChange={(value) => {
+                          setPageSize(value!)
+                          setPage(1)
+                          localStorage.setItem(pageSizeKey, value!)
+                        }}
+                      />
+                    </Group>
+                    {totalPages > 1 && (
+                      <Pagination
+                        total={totalPages}
+                        value={currentPage}
+                        onChange={setPage}
+                        getControlProps={(control) => ({ 'aria-label': `${control} page` })}
+                      />
+                    )}
+                  </Group>
+                )}
+              </Stack>
+            </Tabs.Panel>
+            <Tabs.Panel value="actions">
+              <Stack>
+                <ImportExport callApi={callApi} run={run} words={words} onAdded={importsAdded} />
                 {(!!words?.length || allGroups.length > 0) && (
-                  <Group justify="flex-end" mt="xl">
+                  <Group mt="xl">
                     <Button
                       variant="subtle"
                       color="red"
