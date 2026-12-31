@@ -118,7 +118,8 @@ public class ReviewTests(ApiFactory factory)
                 new() { Lemma = "стіл", Case = GrammaticalCase.Locative, Form = "столу\u0301" },
                 new() { Lemma = "стіл", Case = GrammaticalCase.Genitive, Form = "стола\u0301" },
                 new() { Lemma = "стіл", Case = GrammaticalCase.Dative, Form = "столо\u0301ві" },
-                new() { Lemma = "стіл", Case = GrammaticalCase.Instrumental, Form = "столо\u0301м" });
+                new() { Lemma = "стіл", Case = GrammaticalCase.Instrumental, Form = "столо\u0301м" },
+                new() { Lemma = "стіл", Case = GrammaticalCase.Vocative, Form = "сто\u0301ле" });
             await db.SaveChangesAsync();
         }
 
@@ -138,7 +139,7 @@ public class ReviewTests(ApiFactory factory)
         Assert.Equal(["столу\u0301", "столі\u0301"], Assert.Single(locative!).Forms!);
 
         foreach (var (direction, form) in new[]
-            { ("genitive", "стола\u0301"), ("dative", "столо\u0301ві"), ("instrumental", "столо\u0301м") })
+            { ("genitive", "стола\u0301"), ("dative", "столо\u0301ві"), ("instrumental", "столо\u0301м"), ("vocative", "сто\u0301ле") })
         {
             var cards = await client.GetFromJsonAsync<List<WordResponse>>($"/words/due?direction={direction}");
             Assert.Equal([form], Assert.Single(cards!).Forms!);
