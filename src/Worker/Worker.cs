@@ -38,7 +38,7 @@ public class Worker(QueueServiceClient queues, IServiceScopeFactory scopes, ILog
                 if (message.MessageText == StorageWordQueue.ImportMessage && message.DequeueCount <= MaxAttempts)
                 {
                     // Some slack: the queue's clock decides when the delayed message appears.
-                    if (DateTime.UtcNow >= _nextImport - IdleDelay)
+                    if (DateTime.UtcNow + IdleDelay >= _nextImport)
                     {
                         using var importScope = scopes.CreateScope();
                         if (await importScope.ServiceProvider.GetRequiredService<ImportProcessor>().ProcessNextAsync(stoppingToken))
