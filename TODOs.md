@@ -37,3 +37,8 @@ Ideas to make Pryvit more effective. Suggested order: 1, 3, 2.
 ## Nice to have
 
 16. **English word to Ukrainian** (2026-12-31). Enter an English word and get the Ukrainian one. Recommended: a Translate button that fills the add form, so it can be corrected before saving (a lone English word is ambiguous).
+
+## Grammar
+
+17. **Plural drills** (2026-12-31). The cases in the plural, nominative included (стіл → столи).
+18. **Verb tenses** (2026-12-31). Conjugation by tense, and aspect.
