@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,7 +20,7 @@ public class ImportTests(ApiFactory factory)
         var file = Enumerable.Range(1, ImportProcessor.BatchSize)
             .Select(i => new AddWordRequest($"слово{i}", null))
             .Prepend(new AddWordRequest("пес", "dog", Groups: ["Animals"]))
-            .Append(new AddWordRequest("Кіт", "tomcat"))
+            .Append(new AddWordRequest("Кіт", "Cat"))
             .ToArray();
         var count = ImportProcessor.BatchSize + 1;
 
@@ -80,7 +81,7 @@ public class ImportTests(ApiFactory factory)
         await client.PostAsJsonAsync("/words", new AddWordRequest("пес", "dog"));
 
         var uploaded = await UploadAsync(client,
-            [new AddWordRequest("Кіт", "tomcat", Groups: ["home", "Animals"]), new AddWordRequest("пес", null, Groups: ["animals"])]);
+            [new AddWordRequest("Кіт", "Cat", Groups: ["home", "Animals"]), new AddWordRequest("пес", null, Groups: ["animals"])]);
 
         Assert.Equal(new ImportResponse(Waiting: 0, Added: 0, Skipped: 2), uploaded);
         var words = (await client.GetFromJsonAsync<List<WordResponse>>("/words"))!;
@@ -89,6 +90,39 @@ public class ImportTests(ApiFactory factory)
         Assert.Equal(["Animals", "Home"], cat.Groups.Order());
         Assert.Equal(["Animals"], Assert.Single(words, w => w.Ukrainian == "пес").Groups);
         Assert.Equal(2, (await client.GetFromJsonAsync<List<GroupResponse>>("/groups"))!.Count);
+    }
+
+    [Fact]
+    public async Task OneSpelling_CanHaveSeveralMeanings()
+    {
+        var client = await ClientWithNothingWaitingAsync();
+        var leaf = await client.PostAsJsonAsync("/words", new AddWordRequest("лист", "leaf"));
+        var letter = await client.PostAsJsonAsync("/words", new AddWordRequest("лист", "letter"));
+        var letterId = (await letter.Content.ReadFromJsonAsync<WordResponse>())!.Id;
+
+        Assert.Equal(HttpStatusCode.Created, leaf.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, letter.StatusCode);
+        foreach (var translation in new[] { "Leaf", null })
+        {
+            var again = await client.PostAsJsonAsync("/words", new AddWordRequest("лист", translation));
+            var edited = await client.PutAsJsonAsync($"/words/{letterId}", new EditWordRequest("лист", translation));
+            Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, edited.StatusCode);
+        }
+
+        // Without a translation the groups go to every meaning.
+        Assert.Equal(new ImportResponse(Waiting: 0, Added: 0, Skipped: 1),
+            await UploadAsync(client, [new AddWordRequest("лист", null, Groups: ["Both"])]));
+        AddWordRequest[] file = [new("ключ", "key"), new("ключ", "spring"), new("лист", "sheet")];
+        Assert.Equal(new ImportResponse(Waiting: 3, Added: 3, Skipped: 0), await UploadAsync(client, file));
+        Assert.True(await ProcessNextAsync());
+        Assert.Equal(new ImportResponse(Waiting: 0, Added: 0, Skipped: 3), await UploadAsync(client, file));
+
+        var words = (await client.GetFromJsonAsync<List<WordResponse>>("/words"))!;
+        Assert.Equal(["key", "spring"], words.Where(w => w.Ukrainian == "ключ").Select(w => w.Translation).Order());
+        var sheets = words.Where(w => w.Ukrainian == "лист").ToList();
+        Assert.Equal(["leaf", "letter", "sheet"], sheets.Select(w => w.Translation).Order());
+        Assert.Equal(2, sheets.Count(w => w.Groups.Contains("Both")));
     }
 
     // A batch takes every owner's words, so those of other tests must be gone.

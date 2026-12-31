@@ -54,7 +54,7 @@ namespace Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("OwnerId", "Ukrainian")
+                    b.HasIndex("OwnerId", "Ukrainian", "Translation")
                         .IsUnique();
 
                     b.ToTable("ImportedWords");
@@ -150,7 +150,7 @@ namespace Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("OwnerId", "Ukrainian")
+                    b.HasIndex("OwnerId", "Ukrainian", "Translation")
                         .IsUnique();
 
                     b.ToTable("Words");

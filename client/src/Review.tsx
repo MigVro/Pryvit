@@ -10,6 +10,8 @@ export type Props = {
   run: (description: string, action: () => Promise<void>) => Promise<void>
   // undefined while the word list loads.
   hasWords: boolean | undefined
+  // The whole list, to see which spellings have several meanings.
+  words?: Word[]
   onAddWords: () => void
   groups: { id: number; name: string }[]
   // Drills this case of the nouns instead of offering the word directions.
@@ -28,7 +30,7 @@ const caseFrames = {
   vocative: ['Привіт,', 'Дякую тобі,', 'До побачення,'],
 }
 
-export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar }: Props) {
+export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar, words }: Props) {
   // The ID of the only group to review; null reviews every word.
   const [group, setGroup] = useState(() => localStorage.getItem(groupKey))
   // undefined while loading; the words not yet graded in this round.
@@ -215,6 +217,16 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
   // A gap takes only the form the sentence uses.
   const expected = answers ? answers[0] : gapped ? form : word.ukrainian
   const correct = (answers ?? [expected]).some((answer) => normalize(typed) === normalize(answer))
+  // With several meanings, the sentence tells which is asked; its translation would give the answer away.
+  const spelling = word.ukrainian.toLowerCase()
+  const severalMeanings = (words?.filter((w) => w.ukrainian.toLowerCase() === spelling).length ?? 0) > 1
+  // Listening: the word stays blanked, so it isn't read before it is recognised.
+  const hint =
+    !shown && !typing && severalMeanings && word.sentence
+      ? direction === 'listening'
+        ? gap(word.sentence, form)
+        : word.sentence
+      : undefined
   const playButton = word.hasAudio && (
     <Button variant="subtle" onClick={() => run('Playing audio', () => playAudio(word))}>
       Play
@@ -262,6 +274,11 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
             lang={typing && !shown ? 'en' : 'uk'}
           >
             {typing && !shown ? word.translation : answers ? answers.join(' / ') : (word.stressed ?? word.ukrainian)}
+          </Text>
+        )}
+        {hint && (
+          <Text lang="uk" ff="heading" size="xl">
+            {hint}
           </Text>
         )}
         {!typing && playButton}

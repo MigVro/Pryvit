@@ -78,7 +78,8 @@ public interface IWordRepository
 
     /// <summary>
     /// Stores the uploaded words as waiting. Skips those that already wait; a word the owner
-    /// already has only gets the file's groups added to it.
+    /// already has only gets the file's groups added to it. A word is the same when its spelling is, unless both
+    /// have a translation and they differ: that is another meaning.
     /// A word added earlier from a file and deleted since waits again.
     /// </summary>
     /// <returns>The number of words now waiting that weren't before.</returns>

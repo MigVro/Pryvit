@@ -23,7 +23,7 @@ public class PryvitDbContext(DbContextOptions<PryvitDbContext> options) : DbCont
             word.Property(w => w.SentenceTranslation).HasMaxLength(Word.MaxSentenceLength);
             word.Property(w => w.SentenceForm).HasMaxLength(Word.MaxTextLength);
             word.Property(w => w.SentenceAudioBlobName).HasMaxLength(100);
-            word.HasIndex(w => new { w.OwnerId, w.Ukrainian }).IsUnique();
+            word.HasIndex(w => new { w.OwnerId, w.Ukrainian, w.Translation }).IsUnique().HasFilter(null);
             word.HasMany(w => w.Groups).WithMany();
             word.HasMany(w => w.Reviews).WithOne().HasForeignKey(r => r.WordId);
         });
@@ -31,7 +31,7 @@ public class PryvitDbContext(DbContextOptions<PryvitDbContext> options) : DbCont
         {
             word.Property(w => w.Ukrainian).HasMaxLength(Word.MaxTextLength);
             word.Property(w => w.Translation).HasMaxLength(Word.MaxTextLength);
-            word.HasIndex(w => new { w.OwnerId, w.Ukrainian }).IsUnique();
+            word.HasIndex(w => new { w.OwnerId, w.Ukrainian, w.Translation }).IsUnique().HasFilter(null);
         });
         modelBuilder.Entity<StressForm>(form =>
         {

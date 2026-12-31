@@ -92,6 +92,11 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
 
     public async Task<bool> AddAsync(Word word, CancellationToken cancellationToken)
     {
+        if (await SameWords(word).AnyAsync(cancellationToken))
+        {
+            return false;
+        }
+
         word.Groups = await FindOrCreateGroupsAsync(
             word.OwnerId, word.Groups.Select(g => g.Name).ToList(), cancellationToken);
         db.Words.Add(word);
@@ -100,7 +105,7 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
             await db.SaveChangesAsync(cancellationToken);
             return true;
         }
-        // The unique index decides, not a prior lookup: that would race with a second request.
+        // A second request can pass the lookup above; the unique index then decides.
         catch (DbUpdateException e) when (e.InnerException is SqlException sql && DuplicateKeyErrors.Contains(sql.Number))
         {
             // The word's new groups too: the next save, which a batch of words makes, would insert them.
@@ -111,6 +116,11 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
 
     public async Task<UpdateResult> UpdateAsync(Word word, bool isNewWord, CancellationToken cancellationToken)
     {
+        if (await SameWords(word).AnyAsync(w => w.Id != word.Id, cancellationToken))
+        {
+            return UpdateResult.Duplicate;
+        }
+
         var target = db.Words.Where(w => w.Id == word.Id && w.OwnerId == word.OwnerId);
         try
         {
@@ -216,47 +226,64 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
         Guid ownerId, IReadOnlyList<ImportedWord> imports, CancellationToken cancellationToken)
     {
         // Case-insensitive, like the unique indexes.
-        var owned = await db.Words
-            .Include(w => w.Groups)
-            .Where(w => w.OwnerId == ownerId)
-            .ToDictionaryAsync(w => w.Ukrainian, StringComparer.OrdinalIgnoreCase, cancellationToken);
-        var stored = await db.ImportedWords
-            .Where(w => w.OwnerId == ownerId)
-            .ToDictionaryAsync(w => w.Ukrainian, StringComparer.OrdinalIgnoreCase, cancellationToken);
+        var owned = (await db.Words.Include(w => w.Groups).Where(w => w.OwnerId == ownerId).ToListAsync(cancellationToken))
+            .ToLookup(w => w.Ukrainian, StringComparer.OrdinalIgnoreCase);
+        var stored = (await db.ImportedWords.Where(w => w.OwnerId == ownerId).ToListAsync(cancellationToken))
+            .GroupBy(w => w.Ukrainian, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+        // The rule of SameWords, on rows already loaded.
+        static bool SameMeaning(string? first, string? second) =>
+            first is null || second is null || string.Equals(first, second, StringComparison.OrdinalIgnoreCase);
 
+        var matches = imports
+            .Select(import => (Import: import,
+                Words: owned[import.Ukrainian].Where(w => SameMeaning(w.Translation, import.Translation)).ToList()))
+            .ToList();
         // Resolved once for the whole file, so a new group shared by several words is created once.
-        var names = imports
-            .Where(i => owned.ContainsKey(i.Ukrainian))
-            .SelectMany(i => i.Groups)
+        var names = matches
+            .Where(m => m.Words.Count > 0)
+            .SelectMany(m => m.Import.Groups)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
         var groups = (await FindOrCreateGroupsAsync(ownerId, names, cancellationToken))
             .ToDictionary(g => g.Name, StringComparer.OrdinalIgnoreCase);
-        foreach (var import in imports)
-        {
-            if (owned.TryGetValue(import.Ukrainian, out var word))
-            {
-                word.Groups.AddRange(import.Groups.Select(name => groups[name]).Except(word.Groups).ToList());
-            }
-        }
 
         var count = 0;
-        foreach (var import in imports.Where(i => !owned.ContainsKey(i.Ukrainian)))
+        foreach (var (import, words) in matches)
         {
-            if (!stored.TryGetValue(import.Ukrainian, out var row))
+            // A row without a translation matches every meaning.
+            if (words.Count > 0)
+            {
+                foreach (var word in words)
+                {
+                    word.Groups.AddRange(import.Groups.Select(name => groups[name]).Except(word.Groups).ToList());
+                }
+
+                continue;
+            }
+
+            if (!stored.TryGetValue(import.Ukrainian, out var rows))
+            {
+                stored[import.Ukrainian] = rows = [];
+            }
+
+            if (rows.Any(r => r.AddedAt is null && SameMeaning(r.Translation, import.Translation)))
+            {
+                continue;
+            }
+
+            // Added earlier and deleted since. Only the same meaning's row, or it would overwrite another.
+            var row = rows.FirstOrDefault(r =>
+                string.Equals(r.Translation, import.Translation, StringComparison.OrdinalIgnoreCase));
+            if (row is null)
             {
                 db.ImportedWords.Add(import);
-                stored[import.Ukrainian] = import;
-            }
-            else if (row.AddedAt is not null)
-            {
-                row.Translation = import.Translation;
-                row.Groups = import.Groups;
-                row.AddedAt = null;
+                rows.Add(import);
             }
             else
             {
-                continue;
+                row.Groups = import.Groups;
+                row.AddedAt = null;
             }
 
             count++;
@@ -319,6 +346,11 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
         word.Groups = stored.Groups;
         return true;
     }
+
+    // The owner's words that count as this one: the same spelling, unless both have a translation and they differ.
+    private IQueryable<Word> SameWords(Word word) =>
+        db.Words.Where(w => w.OwnerId == word.OwnerId && w.Ukrainian == word.Ukrainian
+            && (word.Translation == null || w.Translation == null || w.Translation == word.Translation));
 
     // shortcut: two requests creating the same new group at once fail one (on add, as a false duplicate word); retry if seen.
     private async Task<List<WordGroup>> FindOrCreateGroupsAsync(

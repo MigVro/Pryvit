@@ -249,7 +249,7 @@ export default function App() {
     const { ukrainian } = body
     const response = await callApi('/words', 'POST', body)
     if (response.status === 409) {
-      throw new Error(`"${ukrainian.trim()}" is already in your list.`)
+      throw new Error(`"${ukrainian.trim()}" is already in your list. For another meaning, type a different translation.`)
     }
     if (!response.ok) {
       throw new Error(`Adding the word failed: API returned ${response.status}`)
@@ -336,7 +336,7 @@ export default function App() {
       setSaving(false)
     }
     if (response.status === 409) {
-      throw new Error(`"${ukrainian.trim()}" is already in your list.`)
+      throw new Error(`"${ukrainian.trim()}" with that translation is already in your list.`)
     }
     if (!response.ok && response.status !== 404) {
       throw new Error(`Saving the word failed: API returned ${response.status}`)
@@ -764,6 +764,7 @@ export default function App() {
             </Tabs.Panel>
             <Tabs.Panel value="review">
               <Review
+                words={words}
                 callApi={callApi}
                 playAudio={playAudio}
                 run={run}
