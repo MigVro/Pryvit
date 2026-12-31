@@ -11,14 +11,17 @@ export type Props = {
   hasWords: boolean | undefined
   onAddWords: () => void
   groups: { id: number; name: string }[]
-  // Drills the accusative of the nouns instead of offering the word directions.
-  grammar?: boolean
+  // Drills this case of the nouns instead of offering the word directions.
+  grammar?: 'accusative' | 'locative'
 }
 
 const directionKey = 'reviewDirection'
 const groupKey = 'reviewGroup'
-// Each takes the accusative of any noun.
-const accusativeFrames = ['Я думаю про', 'Ми говоримо про', 'Дякую за']
+// Each takes any noun in its case.
+const caseFrames = {
+  accusative: ['Я думаю про', 'Ми говоримо про', 'Дякую за'],
+  locative: ['Все тримається на', 'Я зосереджуюся на', 'Зупинімося на'],
+}
 
 export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar }: Props) {
   // The ID of the only group to review; null reviews every word.
@@ -30,8 +33,8 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
   const [saving, setSaving] = useState(false)
   // Reverse: the translation is shown and the Ukrainian is typed. Listening: the word is heard before it is seen.
   // Fill in: the word is typed into a gap in its sentence.
-  const [direction, setDirection] = useState(() =>
-    grammar ? 'accusative' : (localStorage.getItem(directionKey) ?? 'forward'),
+  const [direction, setDirection] = useState<string>(
+    () => grammar ?? localStorage.getItem(directionKey) ?? 'forward',
   )
   const typing = direction !== 'forward' && direction !== 'listening'
   const [typed, setTyped] = useState('')
@@ -199,8 +202,8 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
   // Without a stored form an inflected word isn't found; without a gap the card is asked as EN → UK.
   const form = word.sentenceForm ?? word.ukrainian
   const answers = grammar ? (word.forms ?? []) : undefined
-  const gapped = answers
-    ? `${accusativeFrames[word.id % accusativeFrames.length]} _____ (${word.stressed ?? word.ukrainian}).`
+  const gapped = grammar
+    ? `${caseFrames[grammar][word.id % caseFrames[grammar].length]} _____ (${word.stressed ?? word.ukrainian}).`
     : direction === 'fill' && word.sentence
       ? gap(word.sentence, form)
       : undefined
@@ -258,7 +261,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
           style={{ overflowWrap: 'anywhere' }}
           lang={typing && !shown ? 'en' : 'uk'}
         >
-          {typing && !shown ? word.translation : answers ? expected : (word.stressed ?? word.ukrainian)}
+          {typing && !shown ? word.translation : answers ? answers.join(' / ') : (word.stressed ?? word.ukrainian)}
         </Text>
       )}
       {!typing && playButton}
@@ -276,7 +279,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
               <TextInput
                 key={word.id}
                 aria-label="Ukrainian word"
-                placeholder={grammar ? 'Accusative form' : 'Type it in Ukrainian'}
+                placeholder={grammar ? `${grammar === 'locative' ? 'Locative' : 'Accusative'} form` : 'Type it in Ukrainian'}
                 lang="uk"
                 autoFocus={focusPrompt}
                 autoComplete="off"
@@ -298,11 +301,6 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
               <Text c={correct ? 'green' : 'red'} role="status" ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
                 {correct ? 'Correct' : `Wrong, you typed: ${typed}`}
               </Text>
-              {answers && answers.length > 1 && (
-                <Text ta="center">
-                  Also accepted: <span lang="uk">{answers.slice(1).join(', ')}</span>
-                </Text>
-              )}
               {!grammar && normalize(expected) !== normalize(word.ukrainian) && (
                 <Text ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
                   In this sentence: <span lang="uk">{expected}</span>
