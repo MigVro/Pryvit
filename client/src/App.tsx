@@ -18,6 +18,7 @@ import {
 } from '@mantine/core'
 import { BrowserAuthError, InteractionRequiredAuthError } from '@azure/msal-browser'
 import { AuthenticatedTemplate, UnauthenticatedTemplate, useMsal } from '@azure/msal-react'
+import Grammar from './Grammar.tsx'
 import Read from './Read.tsx'
 import Review from './Review.tsx'
 
@@ -37,6 +38,8 @@ export type Word = {
   hasSentenceAudio: boolean
   isProcessed: boolean
   groups: string[]
+  // Only in a case drill: the accepted answers, the one to show first.
+  forms?: string[] | null
 }
 
 // The worker marks a word processed when it has done all it can, including what it skipped.
@@ -445,6 +448,7 @@ export default function App() {
               <Tabs.Tab value="review">Review</Tabs.Tab>
               <Tabs.Tab value="words">Words</Tabs.Tab>
               <Tabs.Tab value="read">Read</Tabs.Tab>
+              <Tabs.Tab value="grammar">Grammar</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="words">
               <Stack>
@@ -660,6 +664,16 @@ export default function App() {
             <Tabs.Panel value="read">
               <Read text={readText} onTextChange={setReadText} words={words} addWord={addReadWord} run={run} />
             </Tabs.Panel>
+            <Tabs.Panel value="grammar">
+              <Grammar
+                callApi={callApi}
+                playAudio={playAudio}
+                run={run}
+                hasWords={words && words.length > 0}
+                groups={allGroups}
+                onAddWords={() => setTab('words')}
+              />
+            </Tabs.Panel>
             <Tabs.Panel value="review">
               <Review
                 callApi={callApi}
@@ -672,7 +686,7 @@ export default function App() {
             </Tabs.Panel>
           </Tabs>
           <Text size="xs" c="dimmed" ta="center">
-            Stress marks from{' '}
+            Stress marks and noun forms from{' '}
             <Anchor inherit href="https://en.wiktionary.org" target="_blank" rel="noreferrer">
               Wiktionary
             </Anchor>{' '}

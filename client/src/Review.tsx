@@ -3,7 +3,7 @@ import { Button, Group, SegmentedControl, Select, Stack, Text, TextInput } from 
 import type { Word } from './App.tsx'
 import { gap, normalize } from './normalize.ts'
 
-type Props = {
+export type Props = {
   callApi: (path: string, method?: string, body?: unknown) => Promise<Response>
   playAudio: (word: Word, source?: 'audio' | 'sentence-audio') => Promise<void>
   run: (description: string, action: () => Promise<void>) => Promise<void>
@@ -11,12 +11,16 @@ type Props = {
   hasWords: boolean | undefined
   onAddWords: () => void
   groups: { id: number; name: string }[]
+  // Drills the accusative of the nouns instead of offering the word directions.
+  grammar?: boolean
 }
 
 const directionKey = 'reviewDirection'
 const groupKey = 'reviewGroup'
+// Each takes the accusative of any noun.
+const accusativeFrames = ['Я думаю про', 'Ми говоримо про', 'Дякую за']
 
-export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups }: Props) {
+export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar }: Props) {
   // The ID of the only group to review; null reviews every word.
   const [group, setGroup] = useState(() => localStorage.getItem(groupKey))
   // undefined while loading; the words not yet graded in this round.
@@ -26,8 +30,10 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
   const [saving, setSaving] = useState(false)
   // Reverse: the translation is shown and the Ukrainian is typed. Listening: the word is heard before it is seen.
   // Fill in: the word is typed into a gap in its sentence.
-  const [direction, setDirection] = useState(() => localStorage.getItem(directionKey) ?? 'forward')
-  const typing = direction === 'reverse' || direction === 'fill'
+  const [direction, setDirection] = useState(() =>
+    grammar ? 'accusative' : (localStorage.getItem(directionKey) ?? 'forward'),
+  )
+  const typing = direction !== 'forward' && direction !== 'listening'
   const [typed, setTyped] = useState('')
   // Off after a direction switch or Previous/Next, so focus stays on that control until a card is graded.
   const [focusPrompt, setFocusPrompt] = useState(true)
@@ -127,7 +133,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
       }}
     />
   )
-  const directionPicker = (
+  const directionPicker = !grammar && (
     <SegmentedControl
       disabled={busy}
       data={[
@@ -172,7 +178,9 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
       <Stack align="center">
         {groupPicker}
         {directionPicker}
-        <Text ta="center">Nothing to review right now. New and due words appear here.</Text>
+        <Text ta="center">
+          Nothing to review right now. {grammar ? 'Due nouns from your words' : 'New and due words'} appear here.
+        </Text>
         <Button
           variant="default"
           onClick={() => {
@@ -190,10 +198,15 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
   const heardOnly = direction === 'listening' && !shown && word.hasAudio
   // Without a stored form an inflected word isn't found; without a gap the card is asked as EN → UK.
   const form = word.sentenceForm ?? word.ukrainian
-  const gapped = direction === 'fill' && word.sentence ? gap(word.sentence, form) : undefined
+  const answers = grammar ? (word.forms ?? []) : undefined
+  const gapped = answers
+    ? `${accusativeFrames[word.id % accusativeFrames.length]} _____ (${word.stressed ?? word.ukrainian}).`
+    : direction === 'fill' && word.sentence
+      ? gap(word.sentence, form)
+      : undefined
   // A gap takes only the form the sentence uses.
-  const expected = gapped ? form : word.ukrainian
-  const correct = normalize(typed) === normalize(expected)
+  const expected = answers ? answers[0] : gapped ? form : word.ukrainian
+  const correct = (answers ?? [expected]).some((answer) => normalize(typed) === normalize(answer))
   const playButton = word.hasAudio && (
     <Button variant="subtle" onClick={() => run('Playing audio', () => playAudio(word))}>
       Play
@@ -245,7 +258,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
           style={{ overflowWrap: 'anywhere' }}
           lang={typing && !shown ? 'en' : 'uk'}
         >
-          {typing && !shown ? word.translation : (word.stressed ?? word.ukrainian)}
+          {typing && !shown ? word.translation : answers ? expected : (word.stressed ?? word.ukrainian)}
         </Text>
       )}
       {!typing && playButton}
@@ -263,7 +276,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
               <TextInput
                 key={word.id}
                 aria-label="Ukrainian word"
-                placeholder="Type it in Ukrainian"
+                placeholder={grammar ? 'Accusative form' : 'Type it in Ukrainian'}
                 lang="uk"
                 autoFocus={focusPrompt}
                 autoComplete="off"
@@ -285,7 +298,12 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
               <Text c={correct ? 'green' : 'red'} role="status" ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
                 {correct ? 'Correct' : `Wrong, you typed: ${typed}`}
               </Text>
-              {normalize(expected) !== normalize(word.ukrainian) && (
+              {answers && answers.length > 1 && (
+                <Text ta="center">
+                  Also accepted: <span lang="uk">{answers.slice(1).join(', ')}</span>
+                </Text>
+              )}
+              {!grammar && normalize(expected) !== normalize(word.ukrainian) && (
                 <Text ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
                   In this sentence: <span lang="uk">{expected}</span>
                 </Text>
@@ -297,7 +315,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
               {word.translation}
             </Text>
           )}
-          {word.sentence && (
+          {!grammar && word.sentence && (
             <Stack align="center" gap={4}>
               <Text lang="uk" ta="center" ff="heading" size="xl">
                 {word.sentence}
