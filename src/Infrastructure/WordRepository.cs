@@ -103,7 +103,8 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
         // The unique index decides, not a prior lookup: that would race with a second request.
         catch (DbUpdateException e) when (e.InnerException is SqlException sql && DuplicateKeyErrors.Contains(sql.Number))
         {
-            db.Entry(word).State = EntityState.Detached;
+            // The word's new groups too: the next save, which a batch of words makes, would insert them.
+            db.ChangeTracker.Clear();
             return false;
         }
     }
@@ -204,11 +205,65 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
         await words.ExecuteDeleteAsync(cancellationToken);
         // Words first: if this fails, empty groups remain and deleting again removes them.
         await db.WordGroups.Where(g => g.OwnerId == ownerId).ExecuteDeleteAsync(cancellationToken);
+        await db.ImportedWords.Where(w => w.OwnerId == ownerId).ExecuteDeleteAsync(cancellationToken);
         return blobNames
             .SelectMany(w => new[] { w.AudioBlobName, w.SentenceAudioBlobName })
             .OfType<string>()
             .ToList();
     }
+
+    public async Task<int> SaveImportsAsync(
+        Guid ownerId, IReadOnlyList<ImportedWord> imports, CancellationToken cancellationToken)
+    {
+        // Case-insensitive, like the unique indexes.
+        var owned = (await db.Words.Where(w => w.OwnerId == ownerId).Select(w => w.Ukrainian).ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var stored = await db.ImportedWords
+            .Where(w => w.OwnerId == ownerId)
+            .ToDictionaryAsync(w => w.Ukrainian, StringComparer.OrdinalIgnoreCase, cancellationToken);
+
+        var count = 0;
+        foreach (var import in imports.Where(i => !owned.Contains(i.Ukrainian)))
+        {
+            if (!stored.TryGetValue(import.Ukrainian, out var row))
+            {
+                db.ImportedWords.Add(import);
+                stored[import.Ukrainian] = import;
+            }
+            else if (row.AddedAt is not null)
+            {
+                row.Translation = import.Translation;
+                row.Groups = import.Groups;
+                row.AddedAt = null;
+            }
+            else
+            {
+                continue;
+            }
+
+            count++;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return count;
+    }
+
+    public async Task<IReadOnlyList<ImportedWord>> ListWaitingImportsAsync(
+        Guid ownerId, int limit, CancellationToken cancellationToken) =>
+        await db.ImportedWords
+            .AsNoTracking()
+            .Where(w => w.OwnerId == ownerId && w.AddedAt == null)
+            .OrderBy(w => w.Id)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+    public async Task<int> CountWaitingImportsAsync(Guid ownerId, CancellationToken cancellationToken) =>
+        await db.ImportedWords.CountAsync(w => w.OwnerId == ownerId && w.AddedAt == null, cancellationToken);
+
+    public async Task SetImportAddedAsync(int importId, DateTime addedAt, CancellationToken cancellationToken) =>
+        await db.ImportedWords
+            .Where(w => w.Id == importId)
+            .ExecuteUpdateAsync(s => s.SetProperty(w => w.AddedAt, addedAt), cancellationToken);
 
     public async Task<Word?> GetAsync(int id, CancellationToken cancellationToken) =>
         await db.Words.AsNoTracking().Include(w => w.Groups).FirstOrDefaultAsync(w => w.Id == id, cancellationToken);

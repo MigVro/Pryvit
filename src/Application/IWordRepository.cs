@@ -70,11 +70,25 @@ public interface IWordRepository
     /// <returns>False when the owner has no word with this ID.</returns>
     Task<bool> DeleteAsync(int id, Guid ownerId, CancellationToken cancellationToken);
 
-    /// <summary>Deletes all the owner's words and groups.</summary>
+    /// <summary>Deletes all the owner's words, groups and imported words.</summary>
     /// <returns>The audio blobs the deleted words pointed to.</returns>
     Task<IReadOnlyList<string>> DeleteAllAsync(Guid ownerId, CancellationToken cancellationToken);
 
     Task<Word?> GetAsync(int id, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Stores the uploaded words as waiting. Skips those the owner already has or that already wait.
+    /// A word added earlier from a file and deleted since waits again.
+    /// </summary>
+    /// <returns>The number of words now waiting that weren't before.</returns>
+    Task<int> SaveImportsAsync(Guid ownerId, IReadOnlyList<ImportedWord> imports, CancellationToken cancellationToken);
+
+    /// <summary>The owner's waiting words, in the order they were uploaded.</summary>
+    Task<IReadOnlyList<ImportedWord>> ListWaitingImportsAsync(Guid ownerId, int limit, CancellationToken cancellationToken);
+
+    Task<int> CountWaitingImportsAsync(Guid ownerId, CancellationToken cancellationToken);
+
+    Task SetImportAddedAsync(int importId, DateTime addedAt, CancellationToken cancellationToken);
 
     /// <returns>The stressed spelling of each key that has one, see <see cref="StressForm"/>.</returns>
     Task<IReadOnlyDictionary<string, string>> GetStressFormsAsync(

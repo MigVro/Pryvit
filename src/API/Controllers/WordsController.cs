@@ -14,6 +14,9 @@ public class WordsController(
     : ControllerBase
 {
     private const int ReviewSessionSize = 20;
+    // Small, to limit the load on Speech and on the review.
+    private const int ImportBatchSize = 20;
+    private const int MaxImportSize = 5000;
 
     // Sentence is where the user found the word. It has no length limit here: a too long one is dropped, not refused.
     public record AddWordRequest(
@@ -27,6 +30,12 @@ public class WordsController(
         [MaxLength(Word.MaxTextLength)] string? Translation,
         // Null leaves the word's groups as they are.
         string[]? Groups = null);
+
+    // A word's Sentence is ignored: a file holds only words, translations and groups.
+    public record ImportRequest([Required, MaxLength(MaxImportSize)] AddWordRequest[] Words);
+
+    // Added: stored by an upload, or added to the words by a batch.
+    public record ImportResponse(int Waiting, int Added = 0, int Skipped = 0);
 
     public record RenameGroupRequest([Required, MaxLength(WordGroup.MaxNameLength)] string Name);
 
@@ -218,6 +227,70 @@ public class WordsController(
         // Not cancelled with the request: the rows are gone, so nothing else would find these blobs.
         await TryDeleteAudioAsync(blobNames, CancellationToken.None);
         return NoContent();
+    }
+
+    [HttpPost("/imports")]
+    public async Task<ActionResult<ImportResponse>> Import(ImportRequest request, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var imports = new List<ImportedWord>();
+        foreach (var word in request.Words)
+        {
+            var groups = CleanGroupNames(word.Groups ?? []);
+            if (groups is null)
+            {
+                return GroupNameTooLong();
+            }
+
+            imports.Add(new ImportedWord
+            {
+                OwnerId = OwnerId,
+                Ukrainian = Word.UnifyApostrophes(word.Ukrainian.Trim()),
+                Translation = string.IsNullOrWhiteSpace(word.Translation) ? null : word.Translation.Trim(),
+                Groups = groups,
+                CreatedAt = now,
+            });
+        }
+
+        var stored = await words.SaveImportsAsync(OwnerId, imports, cancellationToken);
+        logger.LogInformation("Owner {OwnerId} uploaded {Count} words, {Stored} now waiting", OwnerId, imports.Count, stored);
+        return new ImportResponse(
+            await words.CountWaitingImportsAsync(OwnerId, cancellationToken), stored, imports.Count - stored);
+    }
+
+    [HttpGet("/imports")]
+    public async Task<ImportResponse> Imports(CancellationToken cancellationToken) =>
+        new(await words.CountWaitingImportsAsync(OwnerId, cancellationToken));
+
+    [HttpPost("/imports/next")]
+    public async Task<ImportResponse> AddNextImports(CancellationToken cancellationToken)
+    {
+        var added = 0;
+        var batch = await words.ListWaitingImportsAsync(OwnerId, ImportBatchSize, cancellationToken);
+        foreach (var import in batch)
+        {
+            var word = new Word
+            {
+                OwnerId = OwnerId,
+                Ukrainian = import.Ukrainian,
+                Translation = import.Translation,
+                Groups = import.Groups.Select(name => new WordGroup { OwnerId = OwnerId, Name = name }).ToList(),
+                CreatedAt = clock.GetUtcNow().UtcDateTime,
+            };
+
+            // False when the owner has the word by now; it stops waiting either way.
+            if (await words.AddAsync(word, cancellationToken))
+            {
+                added++;
+                await TryEnqueueAsync(word.Id, CancellationToken.None);
+            }
+
+            await words.SetImportAddedAsync(import.Id, clock.GetUtcNow().UtcDateTime, CancellationToken.None);
+        }
+
+        logger.LogInformation("Added {Added} of {Count} imported words for owner {OwnerId}", added, batch.Count, OwnerId);
+        return new ImportResponse(
+            await words.CountWaitingImportsAsync(OwnerId, cancellationToken), added, batch.Count - added);
     }
 
     [HttpGet("/groups")]
