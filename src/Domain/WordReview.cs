@@ -1,7 +1,7 @@
 namespace Domain;
 
 // Stored as these numbers, and the AddWordReviews backfill writes them.
-public enum ReviewDirection { Forward = 0, Reverse = 1, Listening = 2, Fill = 3, Accusative = 4 }
+public enum ReviewDirection { Forward = 0, Reverse = 1, Listening = 2, Fill = 3, Accusative = 4, Locative = 5 }
 
 /// <summary>A word's progress in one direction. A word without one hasn't been reviewed that way and is due.</summary>
 public class WordReview

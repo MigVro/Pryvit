@@ -105,7 +105,7 @@ public class ReviewTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Due_ForTheAccusative_HoldsOnlyNounsWithAForm_AndLeavesOutAlternatives()
+    public async Task Due_ForACase_HoldsOnlyNounsWithAForm_InThatCase_AndLeavesOutAlternatives()
     {
         using (var scope = factory.Services.CreateScope())
         {
@@ -113,7 +113,9 @@ public class ReviewTests(ApiFactory factory)
             await db.NounForms.ExecuteDeleteAsync();
             db.NounForms.AddRange(
                 Accusative("стіл", "стола\u0301", isAlternative: true),
-                Accusative("стіл", "стіл", isAlternative: false));
+                Accusative("стіл", "стіл", isAlternative: false),
+                new() { Lemma = "стіл", Case = GrammaticalCase.Locative, Form = "столі\u0301" },
+                new() { Lemma = "стіл", Case = GrammaticalCase.Locative, Form = "столу\u0301" });
             await db.SaveChangesAsync();
         }
 
@@ -127,6 +129,10 @@ public class ReviewTests(ApiFactory factory)
         (await client.PostAsJsonAsync($"/words/{noun.Id}/review", new { knewIt = true, direction = "accusative" }))
             .EnsureSuccessStatusCode();
         Assert.Empty((await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=accusative"))!);
+
+        // Its own box, and its own forms.
+        var locative = await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=locative");
+        Assert.Equal(["столу\u0301", "столі\u0301"], Assert.Single(locative!).Forms!);
     }
 
     private static NounForm Accusative(string lemma, string form, bool isAlternative) =>

@@ -5,7 +5,16 @@ namespace Application;
 public enum UpdateResult { Saved, Duplicate, NotFound }
 
 /// <param name="GroupId">Null for the words of every group and of none.</param>
-public record DueWordsQuery(Guid OwnerId, DateTime Now, int Limit, int? GroupId, ReviewDirection Direction);
+public record DueWordsQuery(Guid OwnerId, DateTime Now, int Limit, int? GroupId, ReviewDirection Direction)
+{
+    /// <summary>The case a case drill asks for; null in the word directions.</summary>
+    public GrammaticalCase? Case => Direction switch
+    {
+        ReviewDirection.Accusative => GrammaticalCase.Accusative,
+        ReviewDirection.Locative => GrammaticalCase.Locative,
+        _ => null,
+    };
+}
 
 public interface IWordRepository
 {

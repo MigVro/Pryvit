@@ -31,10 +31,10 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
         }
 
         // Before the limit, so words that can't be drilled don't fill the session.
-        if (query.Direction == ReviewDirection.Accusative)
+        if (query.Case is { } grammaticalCase)
         {
             due = due.Where(w => db.NounForms.Any(f => f.Lemma == w.Ukrainian
-                && f.Case == GrammaticalCase.Accusative && f.Number == GrammaticalNumber.Singular));
+                && f.Case == grammaticalCase && f.Number == GrammaticalNumber.Singular));
         }
 
         return await due

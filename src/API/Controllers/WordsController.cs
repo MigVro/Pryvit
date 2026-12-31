@@ -64,13 +64,13 @@ public class WordsController(
         var query = new DueWordsQuery(OwnerId, clock.GetUtcNow().UtcDateTime, ReviewSessionSize, groupId, direction!.Value);
         var due = await words.ListDueAsync(query, cancellationToken);
         var responses = await ToResponsesAsync(due, cancellationToken);
-        if (direction != ReviewDirection.Accusative)
+        if (query.Case is not { } grammaticalCase)
         {
             return Ok(responses);
         }
 
         var forms = (await words.GetNounFormsAsync(
-                due.Select(w => w.Ukrainian).ToList(), GrammaticalCase.Accusative, cancellationToken))
+                due.Select(w => w.Ukrainian).ToList(), grammaticalCase, cancellationToken))
             // Ignoring case, as the database matched them.
             .ToLookup(f => f.Lemma, f => f.Form, StringComparer.OrdinalIgnoreCase);
         return Ok(responses.Select(r => r with { Forms = forms[r.Ukrainian].ToArray() }));
