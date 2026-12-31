@@ -2,11 +2,11 @@ import { Accordion, List, Stack, Text } from '@mantine/core'
 import Review, { type Props } from './Review.tsx'
 
 const rules = [
-  ['Feminine in -а, -я', '-у, -ю', 'книга → книгу, земля → землю'],
+  ['Feminine or masculine in -а, -я', '-у, -ю', 'книга → книгу, земля → землю, собака → собаку'],
   ['Feminine ending in a consonant', 'unchanged', 'ніч → ніч'],
   ['Neuter', 'unchanged', 'вікно → вікно, море → море'],
   ['Masculine, not alive', 'unchanged', 'стіл → стіл; many also take -а, -я: лист or листа'],
-  ['Masculine, alive', '-а, -я', 'брат → брата, вчитель → вчителя, кіт → кота'],
+  ['Other masculine, alive', '-а, -я', 'брат → брата, вчитель → вчителя, кіт → кота'],
 ]
 
 export default function Grammar(props: Omit<Props, 'grammar'>) {

@@ -29,12 +29,13 @@ foreach (var line in File.ReadLines(args[0]))
     var root = entry.RootElement;
     var pos = root.GetProperty("pos").GetString();
     var lemma = Plain(Clean(root.GetProperty("word").GetString()!));
-    if (pos == "verb")
+    // Inflected forms don't count: ніс "carried" must not cost the noun ніс.
+    if (pos == "verb" && !IsOnlyTagged(root, "form-of"))
     {
         verbs.Add(lemma);
     }
 
-    if (pos != "noun" || lemma.Length > MaxLength || !token.IsMatch(lemma) || IsOutdated(root) || Read(root) is not { } noun)
+    if (pos != "noun" || lemma.Length > MaxLength || !token.IsMatch(lemma) || IsOnlyTagged(root, "historical", "obsolete", "archaic") || Read(root) is not { } noun)
     {
         continue;
     }
@@ -74,9 +75,9 @@ Console.WriteLine($"Skipped, also a verb: {asVerb}");
 Console.WriteLine($"Skipped, conflicting forms: {conflicting.Count}: {string.Join(", ", conflicting)}");
 return 0;
 
-static bool IsOutdated(JsonElement entry) =>
+static bool IsOnlyTagged(JsonElement entry, params string[] wanted) =>
     entry.GetProperty("senses").EnumerateArray().All(sense => sense.TryGetProperty("tags", out var tags)
-        && tags.EnumerateArray().Any(t => t.GetString() is "historical" or "obsolete" or "archaic"));
+        && tags.EnumerateArray().Any(t => wanted.Contains(t.GetString())));
 
 // Null when the entry has no accusative singular: indeclinable and plural-only nouns.
 static Noun? Read(JsonElement entry)
