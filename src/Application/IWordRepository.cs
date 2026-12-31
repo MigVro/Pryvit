@@ -67,7 +67,7 @@ public interface IWordRepository
     Task<IReadOnlyDictionary<string, string>> GetStressFormsAsync(
         IReadOnlyCollection<string> keys, CancellationToken cancellationToken);
 
-    /// <returns>The singular forms of these nouns in this case, the ones to show first.</returns>
+    /// <returns>The singular forms of these nouns in this case, without the alternative ones.</returns>
     Task<IReadOnlyList<NounForm>> GetNounFormsAsync(
         IReadOnlyCollection<string> lemmas, GrammaticalCase grammaticalCase, CancellationToken cancellationToken);
 

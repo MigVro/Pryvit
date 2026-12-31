@@ -224,8 +224,10 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
         IReadOnlyCollection<string> lemmas, GrammaticalCase grammaticalCase, CancellationToken cancellationToken) =>
         await db.NounForms
             .AsNoTracking()
-            .Where(f => lemmas.Contains(f.Lemma) && f.Case == grammaticalCase && f.Number == GrammaticalNumber.Singular)
-            .OrderBy(f => f.IsAlternative).ThenBy(f => f.Form)
+            // Alternatives (написати листа) are a verb's object only, and every drill sentence has a preposition.
+            .Where(f => lemmas.Contains(f.Lemma) && f.Case == grammaticalCase && f.Number == GrammaticalNumber.Singular
+                && !f.IsAlternative)
+            .OrderBy(f => f.Form)
             .ToListAsync(cancellationToken);
 
     public async Task<bool> SetGroupsAsync(Word word, IReadOnlyList<string> names, CancellationToken cancellationToken)

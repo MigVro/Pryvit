@@ -105,7 +105,7 @@ public class ReviewTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Due_ForTheAccusative_HoldsOnlyNounsWithAForm_AndAcceptsAlternativesLast()
+    public async Task Due_ForTheAccusative_HoldsOnlyNounsWithAForm_AndLeavesOutAlternatives()
     {
         using (var scope = factory.Services.CreateScope())
         {
@@ -122,7 +122,7 @@ public class ReviewTests(ApiFactory factory)
         var noun = await AddAsync(client, "Стіл", "table");
 
         var due = await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=accusative");
-        Assert.Equal(["стіл", "стола\u0301"], Assert.Single(due!).Forms!);
+        Assert.Equal(["стіл"], Assert.Single(due!).Forms!);
 
         (await client.PostAsJsonAsync($"/words/{noun.Id}/review", new { knewIt = true, direction = "accusative" }))
             .EnsureSuccessStatusCode();
