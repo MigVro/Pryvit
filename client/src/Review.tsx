@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button, Group, SegmentedControl, Select, Stack, Text, TextInput } from '@mantine/core'
 import type { Word } from './App.tsx'
 import { gap, normalize } from './normalize.ts'
+import classes from './Review.module.css'
 
 export type Props = {
   callApi: (path: string, method?: string, body?: unknown) => Promise<Response>
@@ -240,115 +241,110 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
           Next
         </Button>
       </Group>
-      {typing && shown && (
-        <Text c="dimmed" ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
-          {word.translation}
-        </Text>
-      )}
-      {gapped && !shown && (
-        <Stack align="center" gap={4}>
-          <Text lang="uk" ta="center" ff="heading" size="xl" maw="100%" style={{ overflowWrap: 'anywhere' }}>
-            {gapped}
-          </Text>
-          <Text c="dimmed" ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
-            {word.translation}
-          </Text>
-        </Stack>
-      )}
-      {!heardOnly && !(gapped && !shown) && (
-        <Text
-          ff="heading"
-          fz="clamp(2.75rem, 12vw, 4.75rem)"
-          lh={1.15}
-          ta="center"
-          maw="100%"
-          style={{ overflowWrap: 'anywhere' }}
-          lang={typing && !shown ? 'en' : 'uk'}
-        >
-          {typing && !shown ? word.translation : answers ? answers.join(' / ') : (word.stressed ?? word.ukrainian)}
-        </Text>
-      )}
-      {!typing && playButton}
-      {!shown &&
-        (typing ? (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (typed.trim()) {
-                setShown(true)
-              }
-            }}
-          >
-            <Group>
-              <TextInput
-                key={word.id}
-                aria-label="Ukrainian word"
-                placeholder={grammar ? `${grammar[0].toUpperCase()}${grammar.slice(1)} form` : 'Type it in Ukrainian'}
-                lang="uk"
-                autoFocus={focusPrompt}
-                autoComplete="off"
-                value={typed}
-                onChange={(e) => setTyped(e.currentTarget.value)}
-              />
-              <Button type="submit">Check</Button>
-            </Group>
-          </form>
-        ) : (
-          <Button key={word.id} autoFocus={focusPrompt} onClick={() => setShown(true)}>
-            Show translation
-          </Button>
-        ))}
-      {shown && (
-        <>
-          {typing ? (
-            <>
-              <Text c={correct ? 'green' : 'red'} role="status" ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
-                {correct ? 'Correct' : `Wrong, you typed: ${typed}`}
-              </Text>
-              {!grammar && normalize(expected) !== normalize(word.ukrainian) && (
-                <Text ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
-                  In this sentence: <span lang="uk">{expected}</span>
-                </Text>
-              )}
-              {playButton}
-            </>
-          ) : (
-            <Text size="lg" ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
-              {word.translation}
+      <Stack justify="center" className={classes.sheet}>
+        {typing && shown && (
+          <Text c="dimmed">{word.translation}</Text>
+        )}
+        {gapped && !shown && (
+          <Stack gap={4}>
+            <Text lang="uk" ff="heading" fz="1.75rem" className={`${classes.ruled} ${classes.word}`}>
+              {gapped}
             </Text>
-          )}
-          {!grammar && word.sentence && (
-            <Stack align="center" gap={4}>
-              <Text lang="uk" ta="center" ff="heading" size="xl">
-                {word.sentence}
-              </Text>
-              <Text c="dimmed" ta="center">
-                {word.sentenceTranslation}
-              </Text>
-              {word.hasSentenceAudio && (
-                <Button variant="subtle" onClick={() => run('Playing audio', () => playAudio(word, 'sentence-audio'))}>
-                  Play sentence
-                </Button>
-              )}
-            </Stack>
-          )}
-          <Group>
-            {!typing ? (
+            <Text c="dimmed">{word.translation}</Text>
+          </Stack>
+        )}
+        {!heardOnly && !(gapped && !shown) && (
+          <Text
+            ff="heading"
+            fz="clamp(2.75rem, 12vw, 4.75rem)"
+            lh={1.25}
+            className={`${classes.ruled} ${classes.word}`}
+            lang={typing && !shown ? 'en' : 'uk'}
+          >
+            {typing && !shown ? word.translation : answers ? answers.join(' / ') : (word.stressed ?? word.ukrainian)}
+          </Text>
+        )}
+        {!typing && playButton}
+        {!shown &&
+          (typing ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (typed.trim()) {
+                  setShown(true)
+                }
+              }}
+            >
+              <Group align="end">
+                <TextInput
+                  className={classes.answer}
+                  key={word.id}
+                  aria-label="Ukrainian word"
+                  placeholder={grammar ? `${grammar[0].toUpperCase()}${grammar.slice(1)} form` : 'Type it in Ukrainian'}
+                  lang="uk"
+                  autoFocus={focusPrompt}
+                  autoComplete="off"
+                  value={typed}
+                  onChange={(e) => setTyped(e.currentTarget.value)}
+                />
+                <Button type="submit">Check</Button>
+              </Group>
+            </form>
+          ) : (
+            <Button key={word.id} autoFocus={focusPrompt} onClick={() => setShown(true)}>
+              Show translation
+            </Button>
+          ))}
+        {shown && (
+          <>
+            {typing ? (
               <>
-                {gradeButton('Knew it', 'green', true)}
-                {gradeButton("Didn't", 'red', false)}
+                <Text c={correct ? 'green' : 'red'} role="status">
+                  {correct ? 'Correct' : `Wrong, you typed: ${typed}`}
+                </Text>
+                {!grammar && normalize(expected) !== normalize(word.ukrainian) && (
+                  <Text>
+                    In this sentence: <span lang="uk">{expected}</span>
+                  </Text>
+                )}
+                {playButton}
               </>
-            ) : correct ? (
-              gradeButton('Next, counts as right', 'green', true, true)
             ) : (
-              <>
-                {gradeButton('Next, counts as wrong', 'red', false, true)}
-                {gradeButton('I was right', 'gray', true)}
-              </>
+              <Text size="lg">
+                {word.translation}
+              </Text>
             )}
-          </Group>
-        </>
-      )}
+            {!grammar && word.sentence && (
+              <Stack align="flex-start" gap={4}>
+                <Text lang="uk" ff="heading" size="xl" w="100%" className={classes.ruled}>
+                  {word.sentence}
+                </Text>
+                <Text c="dimmed">{word.sentenceTranslation}</Text>
+                {word.hasSentenceAudio && (
+                  <Button variant="subtle" onClick={() => run('Playing audio', () => playAudio(word, 'sentence-audio'))}>
+                    Play sentence
+                  </Button>
+                )}
+              </Stack>
+            )}
+            <Group>
+              {!typing ? (
+                <>
+                  {gradeButton('Knew it', 'green', true)}
+                  {gradeButton("Didn't", 'red', false)}
+                </>
+              ) : correct ? (
+                gradeButton('Next, counts as right', 'green', true, true)
+              ) : (
+                <>
+                  {gradeButton('Next, counts as wrong', 'red', false, true)}
+                  {gradeButton('I was right', 'gray', true)}
+                </>
+              )}
+            </Group>
+          </>
+        )}
+      </Stack>
     </Stack>
   )
 }
