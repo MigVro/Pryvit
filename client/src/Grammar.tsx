@@ -5,7 +5,7 @@ const rules = [
   ['Feminine or masculine in -а, -я', '-у, -ю', 'книга → книгу, земля → землю, собака → собаку'],
   ['Feminine ending in a consonant', 'unchanged', 'ніч → ніч'],
   ['Neuter', 'unchanged', 'вікно → вікно, море → море'],
-  ['Masculine, not alive', 'unchanged', 'стіл → стіл; as a verb’s object many also take -а, -я: написати листа'],
+  ['Masculine, not alive', 'unchanged', 'стіл → стіл; as a verb’s object some also take -а, -я: написати листа'],
   ['Other masculine, alive', '-а, -я', 'брат → брата, вчитель → вчителя, кіт → кота'],
 ]
 
