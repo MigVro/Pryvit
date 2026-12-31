@@ -12,6 +12,9 @@ public record DueWordsQuery(Guid OwnerId, DateTime Now, int Limit, int? GroupId,
     {
         ReviewDirection.Accusative => GrammaticalCase.Accusative,
         ReviewDirection.Locative => GrammaticalCase.Locative,
+        ReviewDirection.Genitive => GrammaticalCase.Genitive,
+        ReviewDirection.Dative => GrammaticalCase.Dative,
+        ReviewDirection.Instrumental => GrammaticalCase.Instrumental,
         _ => null,
     };
 }

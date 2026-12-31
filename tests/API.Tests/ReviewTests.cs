@@ -77,13 +77,13 @@ public class ReviewTests(ApiFactory factory)
 
         var otherUser = await ClientForNewUser().PostAsJsonAsync($"/words/{word.Id}/review", new ReviewRequest(true, ReviewDirection.Forward));
         var noAnswer = await owner.PostAsJsonAsync($"/words/{word.Id}/review", new { });
-        var noSuchDirection = await owner.PostAsJsonAsync($"/words/{word.Id}/review", new { knewIt = true, direction = 7 });
+        var noSuchDirection = await owner.PostAsJsonAsync($"/words/{word.Id}/review", new { knewIt = true, direction = 99 });
 
         Assert.Equal(HttpStatusCode.NotFound, otherUser.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, noAnswer.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, noSuchDirection.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await owner.GetAsync("/words/due")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await owner.GetAsync("/words/due?direction=7")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.GetAsync("/words/due?direction=99")).StatusCode);
         Assert.Single((await owner.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=forward"))!);
     }
 
@@ -115,7 +115,10 @@ public class ReviewTests(ApiFactory factory)
                 Accusative("стіл", "стола\u0301", isAlternative: true),
                 Accusative("стіл", "стіл", isAlternative: false),
                 new() { Lemma = "стіл", Case = GrammaticalCase.Locative, Form = "столі\u0301" },
-                new() { Lemma = "стіл", Case = GrammaticalCase.Locative, Form = "столу\u0301" });
+                new() { Lemma = "стіл", Case = GrammaticalCase.Locative, Form = "столу\u0301" },
+                new() { Lemma = "стіл", Case = GrammaticalCase.Genitive, Form = "стола\u0301" },
+                new() { Lemma = "стіл", Case = GrammaticalCase.Dative, Form = "столо\u0301ві" },
+                new() { Lemma = "стіл", Case = GrammaticalCase.Instrumental, Form = "столо\u0301м" });
             await db.SaveChangesAsync();
         }
 
@@ -133,6 +136,13 @@ public class ReviewTests(ApiFactory factory)
         // Its own box, and its own forms.
         var locative = await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=locative");
         Assert.Equal(["столу\u0301", "столі\u0301"], Assert.Single(locative!).Forms!);
+
+        foreach (var (direction, form) in new[]
+            { ("genitive", "стола\u0301"), ("dative", "столо\u0301ві"), ("instrumental", "столо\u0301м") })
+        {
+            var cards = await client.GetFromJsonAsync<List<WordResponse>>($"/words/due?direction={direction}");
+            Assert.Equal([form], Assert.Single(cards!).Forms!);
+        }
     }
 
     private static NounForm Accusative(string lemma, string form, bool isAlternative) =>
