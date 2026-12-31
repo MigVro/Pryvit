@@ -41,7 +41,9 @@ public class WordsController(
 
     public record WordResponse(int Id, string Ukrainian, string? Translation, DateTime CreatedAt, bool HasAudio,
         string? Sentence, string? SentenceTranslation, bool HasSentenceAudio, bool IsProcessed, string[] Groups,
-        string? SentenceForm, string? Stressed);
+        string? SentenceForm, string? Stressed,
+        // Only in a case drill: the accepted answers, the one to show first.
+        string[]? Forms = null);
 
     [HttpGet]
     public async Task<IEnumerable<WordResponse>> List(CancellationToken cancellationToken) =>
@@ -60,7 +62,18 @@ public class WordsController(
         }
 
         var query = new DueWordsQuery(OwnerId, clock.GetUtcNow().UtcDateTime, ReviewSessionSize, groupId, direction!.Value);
-        return Ok(await ToResponsesAsync(await words.ListDueAsync(query, cancellationToken), cancellationToken));
+        var due = await words.ListDueAsync(query, cancellationToken);
+        var responses = await ToResponsesAsync(due, cancellationToken);
+        if (direction != ReviewDirection.Accusative)
+        {
+            return Ok(responses);
+        }
+
+        var forms = (await words.GetNounFormsAsync(
+                due.Select(w => w.Ukrainian).ToList(), GrammaticalCase.Accusative, cancellationToken))
+            // Ignoring case, as the database matched them.
+            .ToLookup(f => f.Lemma, f => f.Form, StringComparer.OrdinalIgnoreCase);
+        return Ok(responses.Select(r => r with { Forms = forms[r.Ukrainian].ToArray() }));
     }
 
     [HttpPost("{id:int}/review")]

@@ -30,6 +30,13 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
             due = due.Where(w => w.Groups.Any(g => g.Id == groupId));
         }
 
+        // Before the limit, so words that can't be drilled don't fill the session.
+        if (query.Direction == ReviewDirection.Accusative)
+        {
+            due = due.Where(w => db.NounForms.Any(f => f.Lemma == w.Ukrainian
+                && f.Case == GrammaticalCase.Accusative && f.Number == GrammaticalNumber.Singular));
+        }
+
         return await due
             // A new word has waited since it was added, so new words don't crowd out overdue ones.
             .OrderBy(w => w.Reviews.Where(r => r.Direction == query.Direction).Select(r => r.DueAt).FirstOrDefault()
@@ -212,6 +219,14 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
             .AsNoTracking()
             .Where(f => keys.Contains(f.Plain))
             .ToDictionaryAsync(f => f.Plain, f => f.Stressed, cancellationToken);
+
+    public async Task<IReadOnlyList<NounForm>> GetNounFormsAsync(
+        IReadOnlyCollection<string> lemmas, GrammaticalCase grammaticalCase, CancellationToken cancellationToken) =>
+        await db.NounForms
+            .AsNoTracking()
+            .Where(f => lemmas.Contains(f.Lemma) && f.Case == grammaticalCase && f.Number == GrammaticalNumber.Singular)
+            .OrderBy(f => f.IsAlternative).ThenBy(f => f.Form)
+            .ToListAsync(cancellationToken);
 
     public async Task<bool> SetGroupsAsync(Word word, IReadOnlyList<string> names, CancellationToken cancellationToken)
     {

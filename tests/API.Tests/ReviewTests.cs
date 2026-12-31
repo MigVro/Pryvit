@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Application;
 using Domain;
+using Infrastructure;
 using static API.Controllers.WordsController;
 
 namespace API.Tests;
@@ -101,6 +103,34 @@ public class ReviewTests(ApiFactory factory)
             Assert.Single((await client.GetFromJsonAsync<List<WordResponse>>($"/words/due?direction={other}"))!);
         }
     }
+
+    [Fact]
+    public async Task Due_ForTheAccusative_HoldsOnlyNounsWithAForm_AndAcceptsAlternativesLast()
+    {
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PryvitDbContext>();
+            await db.NounForms.ExecuteDeleteAsync();
+            db.NounForms.AddRange(
+                Accusative("стіл", "стола\u0301", isAlternative: true),
+                Accusative("стіл", "стіл", isAlternative: false));
+            await db.SaveChangesAsync();
+        }
+
+        var client = ClientForNewUser();
+        await AddAsync(client, "бігти", "run");
+        var noun = await AddAsync(client, "Стіл", "table");
+
+        var due = await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=accusative");
+        Assert.Equal(["стіл", "стола\u0301"], Assert.Single(due!).Forms!);
+
+        (await client.PostAsJsonAsync($"/words/{noun.Id}/review", new { knewIt = true, direction = "accusative" }))
+            .EnsureSuccessStatusCode();
+        Assert.Empty((await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=accusative"))!);
+    }
+
+    private static NounForm Accusative(string lemma, string form, bool isAlternative) =>
+        new() { Lemma = lemma, Case = GrammaticalCase.Accusative, Form = form, IsAlternative = isAlternative };
 
     private static async Task<WordResponse> AddAsync(HttpClient client, string ukrainian, string? translation)
     {

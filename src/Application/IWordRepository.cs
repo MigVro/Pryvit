@@ -11,7 +11,10 @@ public interface IWordRepository
 {
     Task<IReadOnlyList<Word>> ListAsync(Guid ownerId, CancellationToken cancellationToken);
 
-    /// <summary>The owner's translated words that are due in this direction, longest waiting first.</summary>
+    /// <summary>
+    /// The owner's translated words that are due in this direction, longest waiting first.
+    /// For a case drill only the words that are nouns with a form in that case.
+    /// </summary>
     Task<IReadOnlyList<Word>> ListDueAsync(DueWordsQuery query, CancellationToken cancellationToken);
 
     /// <returns>Null when the word hasn't been reviewed in this direction. Doesn't check the owner.</returns>
@@ -63,6 +66,10 @@ public interface IWordRepository
     /// <returns>The stressed spelling of each key that has one, see <see cref="StressForm"/>.</returns>
     Task<IReadOnlyDictionary<string, string>> GetStressFormsAsync(
         IReadOnlyCollection<string> keys, CancellationToken cancellationToken);
+
+    /// <returns>The singular forms of these nouns in this case, the ones to show first.</returns>
+    Task<IReadOnlyList<NounForm>> GetNounFormsAsync(
+        IReadOnlyCollection<string> lemmas, GrammaticalCase grammaticalCase, CancellationToken cancellationToken);
 
     /// <summary>
     /// Sets the translation only if the word still has none, so a translation the user entered meanwhile wins,
