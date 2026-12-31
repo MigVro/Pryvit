@@ -7,6 +7,8 @@ public class FakeWordQueue : IWordQueue
 {
     public ConcurrentBag<int> Enqueued { get; } = [];
 
+    public ConcurrentBag<TimeSpan> ImportDelays { get; } = [];
+
     public bool Fail { get; set; }
 
     public Task EnqueueAsync(int wordId, CancellationToken cancellationToken)
@@ -17,6 +19,12 @@ public class FakeWordQueue : IWordQueue
         }
 
         Enqueued.Add(wordId);
+        return Task.CompletedTask;
+    }
+
+    public Task EnqueueImportAsync(TimeSpan delay, CancellationToken cancellationToken)
+    {
+        ImportDelays.Add(delay);
         return Task.CompletedTask;
     }
 }

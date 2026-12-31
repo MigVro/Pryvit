@@ -10,8 +10,8 @@ type Props = {
   onAdded: () => Promise<void>
 }
 
-// What the server adds per click.
-const importBatchSize = 20
+// The server adds waiting words in batches, one a minute.
+const refreshMs = 30_000
 
 export default function ImportExport({ callApi, run, words, onAdded }: Props) {
   // undefined until the count loads.
@@ -35,6 +35,24 @@ export default function ImportExport({ callApi, run, words, onAdded }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [words?.length])
 
+  // While words wait, the server keeps adding them, so the count and the list are fetched again.
+  const isWaiting = !!waiting
+  useEffect(() => {
+    if (!isWaiting) {
+      return
+    }
+    const timer = setInterval(
+      () =>
+        void run('Loading the import', async () => {
+          await send('Loading the import', '/imports')
+          await onAdded()
+        }),
+      refreshMs,
+    )
+    return () => clearInterval(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isWaiting])
+
   // One at a time: two uploads at once would store the same words twice.
   async function exclusive(description: string, action: () => Promise<void>) {
     setBusy(true)
@@ -53,12 +71,6 @@ export default function ImportExport({ callApi, run, words, onAdded }: Props) {
     }
     const { added, skipped } = await send('The import', '/imports', 'POST', { words: imported })
     setMessage(`${added} waiting from this file, ${skipped} skipped as already in your list or waiting.`)
-  }
-
-  async function addNext() {
-    const { added, skipped } = await send('Adding imported words', '/imports/next', 'POST')
-    setMessage(`Added ${added}${skipped ? `, ${skipped} already in your list` : ''}.`)
-    await onAdded()
   }
 
   function download() {
@@ -88,14 +100,7 @@ export default function ImportExport({ callApi, run, words, onAdded }: Props) {
         <Button variant="default" size="compact-sm" disabled={!words?.length} onClick={download}>
           Export
         </Button>
-        {!!waiting && (
-          <>
-            <Text size="sm">{waiting} waiting</Text>
-            <Button size="compact-sm" loading={busy} onClick={() => void exclusive('Adding imported words', addNext)}>
-              Add next {Math.min(waiting, importBatchSize)}
-            </Button>
-          </>
-        )}
+        {!!waiting && <Text size="sm">{waiting} waiting, added automatically</Text>}
       </Group>
       {message && (
         <Text size="sm" c="dimmed" role="status">

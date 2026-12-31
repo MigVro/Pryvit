@@ -14,8 +14,6 @@ public class WordsController(
     : ControllerBase
 {
     private const int ReviewSessionSize = 20;
-    // Small, to limit the load on Speech and on the review.
-    private const int ImportBatchSize = 20;
     private const int MaxImportSize = 5000;
 
     // Sentence is where the user found the word. It has no length limit here: a too long one is dropped, not refused.
@@ -34,7 +32,7 @@ public class WordsController(
     // A word's Sentence is ignored: a file holds only words, translations and groups.
     public record ImportRequest([Required, MaxLength(MaxImportSize)] AddWordRequest[] Words);
 
-    // Added: stored by an upload, or added to the words by a batch.
+    // Added: the words an upload stored; the worker adds them to the list later.
     public record ImportResponse(int Waiting, int Added = 0, int Skipped = 0);
 
     public record RenameGroupRequest([Required, MaxLength(WordGroup.MaxNameLength)] string Name);
@@ -254,44 +252,26 @@ public class WordsController(
 
         var stored = await words.SaveImportsAsync(OwnerId, imports, cancellationToken);
         logger.LogInformation("Owner {OwnerId} uploaded {Count} words, {Stored} now waiting", OwnerId, imports.Count, stored);
-        return new ImportResponse(
-            await words.CountWaitingImportsAsync(OwnerId, cancellationToken), stored, imports.Count - stored);
+        var waiting = await words.CountWaitingImportsAsync(OwnerId, cancellationToken);
+        // Also when nothing new was stored, so uploading again restarts an import that stalled.
+        if (waiting > 0)
+        {
+            try
+            {
+                await queue.EnqueueImportAsync(TimeSpan.Zero, CancellationToken.None);
+            }
+            catch (Exception e)
+            {
+                logger.LogError(e, "The imported words of owner {OwnerId} were saved but could not be queued", OwnerId);
+            }
+        }
+
+        return new ImportResponse(waiting, stored, imports.Count - stored);
     }
 
     [HttpGet("/imports")]
     public async Task<ImportResponse> Imports(CancellationToken cancellationToken) =>
         new(await words.CountWaitingImportsAsync(OwnerId, cancellationToken));
-
-    [HttpPost("/imports/next")]
-    public async Task<ImportResponse> AddNextImports(CancellationToken cancellationToken)
-    {
-        var added = 0;
-        var batch = await words.ListWaitingImportsAsync(OwnerId, ImportBatchSize, cancellationToken);
-        foreach (var import in batch)
-        {
-            var word = new Word
-            {
-                OwnerId = OwnerId,
-                Ukrainian = import.Ukrainian,
-                Translation = import.Translation,
-                Groups = import.Groups.Select(name => new WordGroup { OwnerId = OwnerId, Name = name }).ToList(),
-                CreatedAt = clock.GetUtcNow().UtcDateTime,
-            };
-
-            // False when the owner has the word by now; it stops waiting either way.
-            if (await words.AddAsync(word, cancellationToken))
-            {
-                added++;
-                await TryEnqueueAsync(word.Id, CancellationToken.None);
-            }
-
-            await words.SetImportAddedAsync(import.Id, clock.GetUtcNow().UtcDateTime, CancellationToken.None);
-        }
-
-        logger.LogInformation("Added {Added} of {Count} imported words for owner {OwnerId}", added, batch.Count, OwnerId);
-        return new ImportResponse(
-            await words.CountWaitingImportsAsync(OwnerId, cancellationToken), added, batch.Count - added);
-    }
 
     [HttpGet("/groups")]
     public async Task<IEnumerable<GroupResponse>> ListGroups(CancellationToken cancellationToken) =>

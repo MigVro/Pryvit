@@ -248,11 +248,10 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
         return count;
     }
 
-    public async Task<IReadOnlyList<ImportedWord>> ListWaitingImportsAsync(
-        Guid ownerId, int limit, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<ImportedWord>> ListWaitingImportsAsync(int limit, CancellationToken cancellationToken) =>
         await db.ImportedWords
             .AsNoTracking()
-            .Where(w => w.OwnerId == ownerId && w.AddedAt == null)
+            .Where(w => w.AddedAt == null)
             .OrderBy(w => w.Id)
             .Take(limit)
             .ToListAsync(cancellationToken);

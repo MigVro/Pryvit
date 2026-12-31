@@ -83,8 +83,8 @@ public interface IWordRepository
     /// <returns>The number of words now waiting that weren't before.</returns>
     Task<int> SaveImportsAsync(Guid ownerId, IReadOnlyList<ImportedWord> imports, CancellationToken cancellationToken);
 
-    /// <summary>The owner's waiting words, in the order they were uploaded.</summary>
-    Task<IReadOnlyList<ImportedWord>> ListWaitingImportsAsync(Guid ownerId, int limit, CancellationToken cancellationToken);
+    /// <summary>Every owner's waiting words, in the order they were uploaded.</summary>
+    Task<IReadOnlyList<ImportedWord>> ListWaitingImportsAsync(int limit, CancellationToken cancellationToken);
 
     Task<int> CountWaitingImportsAsync(Guid ownerId, CancellationToken cancellationToken);
 

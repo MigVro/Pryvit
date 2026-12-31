@@ -14,6 +14,9 @@ public class Worker(QueueServiceClient queues, IServiceScopeFactory scopes, ILog
     private const int MaxAttempts = 5;
     private static readonly TimeSpan IdleDelay = TimeSpan.FromSeconds(5);
 
+    // When the next batch of imports is due; a second upload must not start a second chain beside it.
+    private DateTime _nextImport;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var queue = queues.GetQueueClient(StorageWordQueue.QueueName);
@@ -29,6 +32,22 @@ public class Worker(QueueServiceClient queues, IServiceScopeFactory scopes, ILog
                 if (message is null)
                 {
                     await Task.Delay(IdleDelay, stoppingToken);
+                    continue;
+                }
+
+                if (message.MessageText == StorageWordQueue.ImportMessage && message.DequeueCount <= MaxAttempts)
+                {
+                    // Some slack: the queue's clock decides when the delayed message appears.
+                    if (DateTime.UtcNow >= _nextImport - IdleDelay)
+                    {
+                        using var importScope = scopes.CreateScope();
+                        if (await importScope.ServiceProvider.GetRequiredService<ImportProcessor>().ProcessNextAsync(stoppingToken))
+                        {
+                            _nextImport = DateTime.UtcNow + ImportProcessor.Interval;
+                        }
+                    }
+
+                    await queue.DeleteMessageAsync(message.MessageId, message.PopReceipt, stoppingToken);
                     continue;
                 }
 

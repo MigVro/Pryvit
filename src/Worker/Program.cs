@@ -22,6 +22,8 @@ builder.Services.AddHttpClient<ISpeech, AzureSpeech>();
 builder.Services.AddSingleton<ISentenceGenerator, AzureSentenceGenerator>();
 builder.Services.AddScoped<WordGenerators>();
 builder.Services.AddScoped<WordProcessor>();
+builder.Services.AddSingleton<IWordQueue, StorageWordQueue>();
+builder.Services.AddScoped<ImportProcessor>();
 
 // az login locally, the managed identity named by AZURE_CLIENT_ID in Azure.
 var credential = new DefaultAzureCredential();

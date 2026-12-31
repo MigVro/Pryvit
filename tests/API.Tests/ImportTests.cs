@@ -1,4 +1,9 @@
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Application;
+using Infrastructure;
 using static API.Controllers.WordsController;
 
 namespace API.Tests;
@@ -9,33 +14,44 @@ public class ImportTests(ApiFactory factory)
     [Fact]
     public async Task UploadedWords_WaitAndAreAddedInBatches()
     {
-        var client = factory.CreateClient(ApiFactory.CreateToken(Guid.NewGuid()));
+        var client = await ClientWithNothingWaitingAsync();
         await client.PostAsJsonAsync("/words", new AddWordRequest("кіт", "cat"));
-        var file = Enumerable.Range(1, 20)
+        var file = Enumerable.Range(1, ImportProcessor.BatchSize)
             .Select(i => new AddWordRequest($"слово{i}", null))
             .Prepend(new AddWordRequest("пес", "dog", Groups: ["Animals"]))
             .Append(new AddWordRequest("Кіт", "tomcat"))
             .ToArray();
+        var count = ImportProcessor.BatchSize + 1;
 
         var uploaded = await UploadAsync(client, file);
+        factory.Queue.ImportDelays.Clear();
         var again = await UploadAsync(client, file);
 
-        Assert.Equal(new ImportResponse(Waiting: 21, Added: 21, Skipped: 1), uploaded);
-        Assert.Equal(new ImportResponse(Waiting: 21, Added: 0, Skipped: 22), again);
+        Assert.Equal(new ImportResponse(Waiting: count, Added: count, Skipped: 1), uploaded);
+        Assert.Equal(new ImportResponse(Waiting: count, Added: 0, Skipped: count + 1), again);
+        // Nothing new, but words still wait, so the worker is asked again.
+        Assert.Equal([TimeSpan.Zero], factory.Queue.ImportDelays);
         Assert.Single((await client.GetFromJsonAsync<List<WordResponse>>("/words"))!);
 
-        Assert.Equal(new ImportResponse(Waiting: 1, Added: 20), await AddNextAsync(client));
-        Assert.Equal(new ImportResponse(Waiting: 0, Added: 1), await AddNextAsync(client));
+        factory.Queue.ImportDelays.Clear();
+        Assert.True(await ProcessNextAsync());
+        Assert.Equal([ImportProcessor.Interval], factory.Queue.ImportDelays);
+        Assert.Equal(new ImportResponse(Waiting: 1), await client.GetFromJsonAsync<ImportResponse>("/imports"));
+        Assert.True(await ProcessNextAsync());
+        factory.Queue.ImportDelays.Clear();
+        Assert.False(await ProcessNextAsync());
+        Assert.Empty(factory.Queue.ImportDelays);
 
         var words = (await client.GetFromJsonAsync<List<WordResponse>>("/words"))!;
         var dog = Assert.Single(words, w => w.Ukrainian == "пес");
         Assert.Equal("dog", dog.Translation);
         Assert.Equal(["Animals"], dog.Groups);
+        Assert.Contains(dog.Id, factory.Queue.Enqueued);
         Assert.Equal("cat", Assert.Single(words, w => w.Ukrainian == "кіт").Translation);
 
         // A word deleted after it was added can be imported again.
         await client.DeleteAsync($"/words/{dog.Id}");
-        Assert.Equal(new ImportResponse(Waiting: 1, Added: 1, Skipped: 21), await UploadAsync(client, file));
+        Assert.Equal(new ImportResponse(Waiting: 1, Added: 1, Skipped: count), await UploadAsync(client, file));
 
         await client.DeleteAsync("/words");
         Assert.Equal(new ImportResponse(Waiting: 0), await client.GetFromJsonAsync<ImportResponse>("/imports"));
@@ -44,20 +60,36 @@ public class ImportTests(ApiFactory factory)
     [Fact]
     public async Task ImportedWordAddedByHandMeanwhile_IsSkippedWithoutItsGroups()
     {
-        var client = factory.CreateClient(ApiFactory.CreateToken(Guid.NewGuid()));
+        var client = await ClientWithNothingWaitingAsync();
         await UploadAsync(client,
             [new AddWordRequest("кіт", null, Groups: ["Cats"]), new AddWordRequest("пес", null, Groups: ["Dogs"])]);
         await client.PostAsJsonAsync("/words", new AddWordRequest("кіт", "cat"));
 
-        Assert.Equal(new ImportResponse(Waiting: 0, Added: 1, Skipped: 1), await AddNextAsync(client));
+        await ProcessNextAsync();
+
+        Assert.Equal(new ImportResponse(Waiting: 0), await client.GetFromJsonAsync<ImportResponse>("/imports"));
         var groups = await client.GetFromJsonAsync<List<GroupResponse>>("/groups");
         Assert.Equal(["Dogs"], groups!.Select(g => g.Name));
+    }
+
+    // A batch takes every owner's words, so those of other tests must be gone.
+    private async Task<HttpClient> ClientWithNothingWaitingAsync()
+    {
+        var client = factory.CreateClient(ApiFactory.CreateToken(Guid.NewGuid()));
+        using var scope = factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<PryvitDbContext>().ImportedWords.ExecuteDeleteAsync();
+        return client;
+    }
+
+    private async Task<bool> ProcessNextAsync()
+    {
+        using var scope = factory.Services.CreateScope();
+        var processor = new ImportProcessor(scope.ServiceProvider.GetRequiredService<IWordRepository>(), factory.Queue,
+            NullLogger<ImportProcessor>.Instance);
+        return await processor.ProcessNextAsync(CancellationToken.None);
     }
 
     private static async Task<ImportResponse?> UploadAsync(HttpClient client, AddWordRequest[] words) =>
         await (await client.PostAsJsonAsync("/imports", new ImportRequest(words))).Content
             .ReadFromJsonAsync<ImportResponse>();
-
-    private static async Task<ImportResponse?> AddNextAsync(HttpClient client) =>
-        await (await client.PostAsync("/imports/next", null)).Content.ReadFromJsonAsync<ImportResponse>();
 }
