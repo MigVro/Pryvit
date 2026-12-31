@@ -70,7 +70,9 @@ export default function ImportExport({ callApi, run, words, onAdded }: Props) {
       throw new Error('There are no words in that file.')
     }
     const { added, skipped } = await send('The import', '/imports', 'POST', { words: imported })
-    setMessage(`${added} waiting from this file, ${skipped} skipped as already in your list or waiting.`)
+    setMessage(`${added} waiting from this file, ${skipped} already in your list or waiting. Groups in the file were added to words you have.`)
+    // The upload can add groups to existing words.
+    await onAdded()
   }
 
   function download() {

@@ -72,6 +72,25 @@ public class ImportTests(ApiFactory factory)
         Assert.Equal(["Dogs"], groups!.Select(g => g.Name));
     }
 
+    [Fact]
+    public async Task UploadedGroups_AreAddedToWordsAlreadyInTheList()
+    {
+        var client = await ClientWithNothingWaitingAsync();
+        await client.PostAsJsonAsync("/words", new AddWordRequest("кіт", "cat", Groups: ["Home"]));
+        await client.PostAsJsonAsync("/words", new AddWordRequest("пес", "dog"));
+
+        var uploaded = await UploadAsync(client,
+            [new AddWordRequest("Кіт", "tomcat", Groups: ["home", "Animals"]), new AddWordRequest("пес", null, Groups: ["animals"])]);
+
+        Assert.Equal(new ImportResponse(Waiting: 0, Added: 0, Skipped: 2), uploaded);
+        var words = (await client.GetFromJsonAsync<List<WordResponse>>("/words"))!;
+        var cat = Assert.Single(words, w => w.Ukrainian == "кіт");
+        Assert.Equal("cat", cat.Translation);
+        Assert.Equal(["Animals", "Home"], cat.Groups.Order());
+        Assert.Equal(["Animals"], Assert.Single(words, w => w.Ukrainian == "пес").Groups);
+        Assert.Equal(2, (await client.GetFromJsonAsync<List<GroupResponse>>("/groups"))!.Count);
+    }
+
     // A batch takes every owner's words, so those of other tests must be gone.
     private async Task<HttpClient> ClientWithNothingWaitingAsync()
     {

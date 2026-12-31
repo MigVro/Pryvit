@@ -216,14 +216,32 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
         Guid ownerId, IReadOnlyList<ImportedWord> imports, CancellationToken cancellationToken)
     {
         // Case-insensitive, like the unique indexes.
-        var owned = (await db.Words.Where(w => w.OwnerId == ownerId).Select(w => w.Ukrainian).ToListAsync(cancellationToken))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var owned = await db.Words
+            .Include(w => w.Groups)
+            .Where(w => w.OwnerId == ownerId)
+            .ToDictionaryAsync(w => w.Ukrainian, StringComparer.OrdinalIgnoreCase, cancellationToken);
         var stored = await db.ImportedWords
             .Where(w => w.OwnerId == ownerId)
             .ToDictionaryAsync(w => w.Ukrainian, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
+        // Resolved once for the whole file, so a new group shared by several words is created once.
+        var names = imports
+            .Where(i => owned.ContainsKey(i.Ukrainian))
+            .SelectMany(i => i.Groups)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var groups = (await FindOrCreateGroupsAsync(ownerId, names, cancellationToken))
+            .ToDictionary(g => g.Name, StringComparer.OrdinalIgnoreCase);
+        foreach (var import in imports)
+        {
+            if (owned.TryGetValue(import.Ukrainian, out var word))
+            {
+                word.Groups.AddRange(import.Groups.Select(name => groups[name]).Except(word.Groups).ToList());
+            }
+        }
+
         var count = 0;
-        foreach (var import in imports.Where(i => !owned.Contains(i.Ukrainian)))
+        foreach (var import in imports.Where(i => !owned.ContainsKey(i.Ukrainian)))
         {
             if (!stored.TryGetValue(import.Ukrainian, out var row))
             {

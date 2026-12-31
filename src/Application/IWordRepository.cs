@@ -77,7 +77,8 @@ public interface IWordRepository
     Task<Word?> GetAsync(int id, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Stores the uploaded words as waiting. Skips those the owner already has or that already wait.
+    /// Stores the uploaded words as waiting. Skips those that already wait; a word the owner
+    /// already has only gets the file's groups added to it.
     /// A word added earlier from a file and deleted since waits again.
     /// </summary>
     /// <returns>The number of words now waiting that weren't before.</returns>
