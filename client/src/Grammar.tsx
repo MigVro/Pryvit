@@ -1,8 +1,56 @@
 import { useState } from 'react'
-import { Accordion, List, SegmentedControl, Stack, Text } from '@mantine/core'
+import { Accordion, List, Select, Stack, Text } from '@mantine/core'
 import Review, { type Props } from './Review.tsx'
 
+// In the order of the dropdown.
 const lessons = {
+  genitive: {
+    title: 'the genitive (родовий відмінок)',
+    use: (
+      <>
+        It means “of”: whose (<span lang="uk">кімната сестри</span>), how much of what (<span lang="uk">чашка чаю</span>
+        ) and what is missing (<span lang="uk">я не маю часу</span>). It follows{' '}
+        <span lang="uk">без, для, від, до, з</span> (from), <span lang="uk">біля, після</span>.
+      </>
+    ),
+    rules: [
+      ['Feminine or masculine in -а, -я', '-и, -і, -ї', 'сестра → сестри, земля → землі, надія → надії'],
+      ['Feminine ending in a consonant', '-і', 'ніч → ночі'],
+      ['Neuter', '-а, -я', 'вікно → вікна, море → моря'],
+      ['Masculine, alive', '-а, -я', 'брат → брата, вчитель → вчителя'],
+      ['Masculine, countable things', '-а, -я', 'зуб → зуба, метр → метра'],
+      ['Masculine substances, feelings, weather, ideas', '-у, -ю', 'цукор → цукру, сміх → сміху, дощ → дощу'],
+    ],
+    note: (
+      <>
+        The stem vowel can change or drop: <span lang="uk">кіт → кота, цукор → цукру</span>. Meaning can pick the
+        ending: <span lang="uk">акта</span> (a document), <span lang="uk">акту</span> (an action).
+      </>
+    ),
+  },
+  dative: {
+    title: 'the dative (давальний відмінок)',
+    use: (
+      <>
+        It marks to or for whom: (<span lang="uk">я дзвоню мамі</span>), also after{' '}
+        <span lang="uk">допомагати, відповідати, завдяки</span>, and for age (
+        <span lang="uk">братові десять років</span>).
+      </>
+    ),
+    rules: [
+      ['Feminine or masculine in -а, -я', '-і, -ї', 'мама → мамі, дочка → дочці, подруга → подрузі'],
+      ['Feminine ending in a consonant', '-і', 'ніч → ночі'],
+      ['Masculine, alive', '-ові, -еві (or -у, -ю)', 'брат → братові, вчитель → вчителеві'],
+      ['Masculine, not alive', '-у, -ю (or -ові, -еві)', 'стадіон → стадіону, готель → готелю'],
+      ['Neuter', '-у, -ю', 'місто → місту, море → морю'],
+    ],
+    note: (
+      <>
+        As in the locative, <span lang="uk">к, г, х</span> become <span lang="uk">ц, з, с</span> before{' '}
+        <span lang="uk">-і</span>. Many nouns have more than one correct form; the drill accepts each.
+      </>
+    ),
+  },
   accusative: {
     title: 'the accusative (знахідний відмінок)',
     use: (
@@ -21,6 +69,27 @@ const lessons = {
     note: (
       <>
         The stem vowel can change or drop: <span lang="uk">кінь → коня, пес → пса</span>.
+      </>
+    ),
+  },
+  instrumental: {
+    title: 'the instrumental (орудний відмінок)',
+    use: (
+      <>
+        It names the tool or means, without a preposition (<span lang="uk">писати ручкою</span>), means “with” after{' '}
+        <span lang="uk">з</span> (<span lang="uk">чай з лимоном</span>), and follows{' '}
+        <span lang="uk">пишатися, цікавитися, перед</span>.
+      </>
+    ),
+    rules: [
+      ['Feminine or masculine in -а, -я', '-ою, -ею, -єю', 'кава → кавою, земля → землею, мрія → мрією'],
+      ['Feminine ending in a consonant', '-ю, often doubling it', 'ніч → ніччю, сіль → сіллю'],
+      ['Masculine', '-ом, -ем, -єм', 'брат → братом, вчитель → вчителем, музей → музеєм'],
+      ['Neuter', '-ом, -ем, -ям', 'вікно → вікном, море → морем, життя → життям'],
+    ],
+    note: (
+      <>
+        The stem vowel can change: <span lang="uk">кіт → котом, лід → льодом</span>.
       </>
     ),
   },
@@ -51,22 +120,22 @@ const lessons = {
 const caseKey = 'grammarCase'
 
 export default function Grammar(props: Omit<Props, 'grammar'>) {
-  const [grammar, setGrammar] = useState<keyof typeof lessons>(() =>
-    localStorage.getItem(caseKey) === 'locative' ? 'locative' : 'accusative',
-  )
+  const [grammar, setGrammar] = useState<keyof typeof lessons>(() => {
+    const stored = localStorage.getItem(caseKey)
+    return stored && stored in lessons ? (stored as keyof typeof lessons) : 'accusative'
+  })
   const lesson = lessons[grammar]
 
   return (
     <Stack>
-      <SegmentedControl
-        data={[
-          { value: 'accusative', label: 'Accusative' },
-          { value: 'locative', label: 'Locative' },
-        ]}
+      <Select
+        aria-label="Case to drill"
+        allowDeselect={false}
+        data={Object.keys(lessons).map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }))}
         value={grammar}
         onChange={(value) => {
           setGrammar(value as keyof typeof lessons)
-          localStorage.setItem(caseKey, value)
+          localStorage.setItem(caseKey, value!)
         }}
       />
       <Accordion variant="separated">

@@ -12,7 +12,7 @@ export type Props = {
   onAddWords: () => void
   groups: { id: number; name: string }[]
   // Drills this case of the nouns instead of offering the word directions.
-  grammar?: 'accusative' | 'locative'
+  grammar?: keyof typeof caseFrames
 }
 
 const directionKey = 'reviewDirection'
@@ -21,6 +21,9 @@ const groupKey = 'reviewGroup'
 const caseFrames = {
   accusative: ['Я думаю про', 'Ми говоримо про', 'Дякую за'],
   locative: ['Все тримається на', 'Я зосереджуюся на', 'Зупинімося на'],
+  genitive: ['Це для', 'Я не можу без', 'Це залежить від'],
+  dative: ['Я довіряю', 'Я радію', 'Завдяки'],
+  instrumental: ['Я пишаюся', 'Я цікавлюся', 'Я стою перед'],
 }
 
 export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar }: Props) {
@@ -279,7 +282,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
               <TextInput
                 key={word.id}
                 aria-label="Ukrainian word"
-                placeholder={grammar ? `${grammar === 'locative' ? 'Locative' : 'Accusative'} form` : 'Type it in Ukrainian'}
+                placeholder={grammar ? `${grammar[0].toUpperCase()}${grammar.slice(1)} form` : 'Type it in Ukrainian'}
                 lang="uk"
                 autoFocus={focusPrompt}
                 autoComplete="off"
