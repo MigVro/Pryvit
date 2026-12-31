@@ -10,6 +10,7 @@ using System.Text.RegularExpressions;
 using Domain;
 
 const int MaxLength = 50;
+const string Ukrainian = @"^[а-щьюяєіїґ'\-]+$";
 
 if (args.Length != 2)
 {
@@ -21,7 +22,7 @@ SelfCheck();
 
 var nouns = new Dictionary<string, List<Noun>>();
 var verbs = new HashSet<string>();
-var token = new Regex(@"^[а-щьюяєіїґ'\-]+$");
+var token = new Regex(Ukrainian);
 
 foreach (var line in File.ReadLines(args[0]))
 {
@@ -111,7 +112,8 @@ static Noun? Read(JsonElement entry)
 
         var names = tags.EnumerateArray().Select(t => t.GetString()).ToList();
         var value = Clean(form.GetProperty("form").GetString()!);
-        if (!names.Contains("singular") || value == "-")
+        // The extract has a few forms in Latin letters (філм → film).
+        if (!names.Contains("singular") || value == "-" || !Regex.IsMatch(Plain(value), Ukrainian))
         {
             continue;
         }
