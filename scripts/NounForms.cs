@@ -1,7 +1,7 @@
 #:project ../src/Domain
 
 // Builds lemma, case, number, form, isAlternative rows from the Wiktionary extract of kaikki.org (CC BY-SA).
-// Singular only, and no vocative, for now. StressForms.cs downloads the extract.
+// Singular only, for now. StressForms.cs downloads the extract.
 // dotnet run scripts/NounForms.cs -- <wiktionary.jsonl> <rows.tsv>
 
 using System.Text;
@@ -54,7 +54,7 @@ var asVerb = 0;
 GrammaticalCase[] cases =
 [
     GrammaticalCase.Accusative, GrammaticalCase.Locative, GrammaticalCase.Genitive, GrammaticalCase.Dative,
-    GrammaticalCase.Instrumental,
+    GrammaticalCase.Instrumental, GrammaticalCase.Vocative,
 ];
 var conflicting = cases.ToDictionary(c => c, _ => new List<string>());
 foreach (var (lemma, entries) in nouns.OrderBy(n => n.Key, StringComparer.Ordinal))
@@ -120,7 +120,7 @@ static Noun? Read(JsonElement entry)
 
         foreach (var grammaticalCase in Enum.GetValues<GrammaticalCase>())
         {
-            if (grammaticalCase is GrammaticalCase.Nominative or GrammaticalCase.Vocative
+            if (grammaticalCase == GrammaticalCase.Nominative
                 || !names.Contains(grammaticalCase.ToString().ToLowerInvariant()))
             {
                 continue;
