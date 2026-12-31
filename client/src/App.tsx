@@ -19,6 +19,7 @@ import {
 import { BrowserAuthError, InteractionRequiredAuthError } from '@azure/msal-browser'
 import { AuthenticatedTemplate, UnauthenticatedTemplate, useMsal } from '@azure/msal-react'
 import Grammar from './Grammar.tsx'
+import ImportExport from './ImportExport.tsx'
 import Read from './Read.tsx'
 import Review from './Review.tsx'
 
@@ -210,7 +211,7 @@ export default function App() {
   }
 
   async function deleteAll() {
-    const answer = window.prompt('This deletes ALL your words and groups and cannot be undone. Type DELETE to confirm.')
+    const answer = window.prompt('This deletes ALL your words, groups and waiting imports and cannot be undone. Type DELETE to confirm.')
     if (answer === null) {
       return
     }
@@ -259,6 +260,13 @@ export default function App() {
     }
     await Promise.all([loadWords(), loadGroups()])
     void run('Loading words', () => waitForProcessing(added.id))
+  }
+
+  async function importsAdded() {
+    const [list] = await Promise.all([loadWords(), loadGroups()])
+    for (const word of list.filter((w) => !w.isProcessed)) {
+      void run('Loading words', () => waitForProcessing(word.id))
+    }
   }
 
   async function addReadWord(word: string, sentence: string | null) {
@@ -480,6 +488,7 @@ export default function App() {
                     </Button>
                   </Group>
                 </form>
+                <ImportExport callApi={callApi} run={run} words={words} onAdded={importsAdded} />
 
                 {words === undefined && loadFailed && (
                   <Group>
