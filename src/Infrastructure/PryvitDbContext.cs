@@ -10,6 +10,7 @@ public class PryvitDbContext(DbContextOptions<PryvitDbContext> options) : DbCont
     public DbSet<WordReview> WordReviews => Set<WordReview>();
     public DbSet<StressForm> StressForms => Set<StressForm>();
     public DbSet<NounForm> NounForms => Set<NounForm>();
+    public DbSet<ImportedWord> ImportedWords => Set<ImportedWord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -25,6 +26,12 @@ public class PryvitDbContext(DbContextOptions<PryvitDbContext> options) : DbCont
             word.HasIndex(w => new { w.OwnerId, w.Ukrainian }).IsUnique();
             word.HasMany(w => w.Groups).WithMany();
             word.HasMany(w => w.Reviews).WithOne().HasForeignKey(r => r.WordId);
+        });
+        modelBuilder.Entity<ImportedWord>(word =>
+        {
+            word.Property(w => w.Ukrainian).HasMaxLength(Word.MaxTextLength);
+            word.Property(w => w.Translation).HasMaxLength(Word.MaxTextLength);
+            word.HasIndex(w => new { w.OwnerId, w.Ukrainian }).IsUnique();
         });
         modelBuilder.Entity<StressForm>(form =>
         {
