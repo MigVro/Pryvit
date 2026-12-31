@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import {
   Alert,
   Anchor,
+  Avatar,
   Box,
   Button,
   Container,
   Group,
+  Popover,
   Select,
   Stack,
   Tabs,
@@ -13,6 +15,7 @@ import {
   Text,
   TextInput,
   Title,
+  UnstyledButton,
   useMantineColorScheme,
   type MantineColorScheme,
 } from '@mantine/core'
@@ -399,34 +402,53 @@ export default function App() {
     void run('Adding a word', addWord)
   }
 
+  const userName = account?.name ?? account?.username
+  const themeSelect = (
+    <Select
+      aria-label="Theme"
+      allowDeselect={false}
+      // Outside the portal, so picking a theme doesn't count as a click outside the menu.
+      comboboxProps={{ withinPortal: false }}
+      data={[
+        { value: 'light', label: 'Light' },
+        { value: 'dark', label: 'Dark' },
+        { value: 'auto', label: 'System' },
+      ]}
+      value={colorScheme}
+      onChange={(value) => setColorScheme(value as MantineColorScheme)}
+    />
+  )
+
   return (
     <Container py="xl">
       <Stack>
         <Group justify="space-between">
           <Title>Pryvit</Title>
-          <Group gap="xs">
-            <Select
-              aria-label="Theme"
-              size="xs"
-              w={100}
-              allowDeselect={false}
-              data={[
-                { value: 'light', label: 'Light' },
-                { value: 'dark', label: 'Dark' },
-                { value: 'auto', label: 'System' },
-              ]}
-              value={colorScheme}
-              onChange={(value) => setColorScheme(value as MantineColorScheme)}
-            />
-            <AuthenticatedTemplate>
-              <Text size="sm" c="dimmed" visibleFrom="xs">
-                {account?.name ?? account?.username}
-              </Text>
-              <Button variant="subtle" size="compact-sm" onClick={() => instance.logoutRedirect()}>
-                Sign out
-              </Button>
-            </AuthenticatedTemplate>
-          </Group>
+          <UnauthenticatedTemplate>
+            <Box w={110}>{themeSelect}</Box>
+          </UnauthenticatedTemplate>
+          <AuthenticatedTemplate>
+            <Popover position="bottom-end" width={240} withArrow arrowOffset={16} shadow="md" trapFocus>
+              <Popover.Target>
+                <UnstyledButton aria-label={`Account menu for ${userName}`}>
+                  <Group gap="xs">
+                    <Avatar name={userName} color="red" radius="xl" />
+                    <Text fw={700} visibleFrom="xs">
+                      {userName}
+                    </Text>
+                  </Group>
+                </UnstyledButton>
+              </Popover.Target>
+              <Popover.Dropdown>
+                <Stack>
+                  {themeSelect}
+                  <Button variant="subtle" color="red" onClick={() => instance.logoutRedirect()}>
+                    Logout
+                  </Button>
+                </Stack>
+              </Popover.Dropdown>
+            </Popover>
+          </AuthenticatedTemplate>
         </Group>
         {error && (
           <Alert color="red" pos="sticky" top={8} style={{ zIndex: 10 }}>
