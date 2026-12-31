@@ -115,6 +115,29 @@ const lessons = {
       </>
     ),
   },
+  vocative: {
+    title: 'the vocative (кличний відмінок)',
+    use: (
+      <>
+        It addresses someone directly: <span lang="uk">мамо, привіт!</span>
+      </>
+    ),
+    rules: [
+      ['Words in -а', '-о', 'мама → мамо, сестра → сестро'],
+      ['Words in -я', '-е, -є', 'земля → земле, мрія → мріє'],
+      ['Affectionate words in -я', '-ю', 'бабуся → бабусю'],
+      ['Feminine ending in a consonant', '-е', 'ніч → ноче'],
+      ['Masculine ending in a consonant', '-е', 'брат → брате, пан → пане'],
+      ['Masculine in -ко, -ик, and a few others', '-у', 'батько → батьку, син → сину'],
+      ['Masculine, soft ending, -й or many in -р', '-ю', 'вчитель → вчителю, лікар → лікарю'],
+      ['Neuter', 'unchanged', 'вікно → вікно, море → море'],
+    ],
+    note: (
+      <>
+        Some consonants change before <span lang="uk">-е</span>: <span lang="uk">друг → друже, чоловік → чоловіче</span>.
+      </>
+    ),
+  },
 }
 
 const caseKey = 'grammarCase'

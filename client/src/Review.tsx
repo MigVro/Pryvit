@@ -24,6 +24,7 @@ const caseFrames = {
   genitive: ['Це для', 'Я не можу без', 'Це залежить від'],
   dative: ['Я довіряю', 'Я радію', 'Завдяки'],
   instrumental: ['Я пишаюся', 'Я цікавлюся', 'Я стою перед'],
+  vocative: ['Привіт,', 'Дякую тобі,', 'До побачення,'],
 }
 
 export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar }: Props) {
