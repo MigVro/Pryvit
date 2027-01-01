@@ -37,6 +37,11 @@ Ideas to make Pryvit more effective. Suggested order: 1, 3, 2.
 
 16. **English word to Ukrainian** (2026-12-31). Enter an English word and get the Ukrainian one. Recommended: a Translate button that fills the add form, so it can be corrected before saving (a lone English word is ambiguous).
 
+19. **Pronunciation practice with the microphone** (2027-01-01). Azure pronunciation assessment has no `uk-UA`, so no scores. Options:
+    - Record and compare (first): play the app's audio, then your recording. Client only.
+    - "Did it understand me?": Azure speech-to-text compared with the expected text. Yes or no; may accept sloppy speech, doesn't check stress. Needs an API endpoint and audio conversion.
+    - The browser's speech recognition: no backend, support varies, audio goes to the browser vendor. Ukrainian quality not checked.
+
 ## Grammar
 
 17. **Plural drills** (2026-12-31). The cases in the plural, nominative included (стіл → столи).
