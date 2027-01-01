@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Button, Group, SegmentedControl, Select, Stack, Text, TextInput } from '@mantine/core'
 import type { Word } from './App.tsx'
 import { gap, normalize } from './normalize.ts'
@@ -19,11 +19,13 @@ export type Props = {
   plural?: boolean
   // Drills this tense of the verbs instead, or their partner of the other aspect.
   tense?: 'present' | 'past' | 'future' | 'aspect'
+  // The drill's rule table, offered as the first hint.
+  rules?: ReactNode
 }
 
 const directionKey = 'reviewDirection'
 const groupKey = 'reviewGroup'
-export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar, plural, tense, words }: Props) {
+export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar, plural, tense, words, rules }: Props) {
   // The case and verb drills bring their own direction, frame and accepted answers.
   const drill = grammar ?? tense
   // The ID of the only group to review; null reviews every word.
@@ -44,6 +46,8 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
   )
   const typing = direction !== 'forward' && direction !== 'listening'
   const [typed, setTyped] = useState('')
+  // Hints asked for this card: the first shows the rules, each further one a letter of the answer.
+  const [hints, setHints] = useState(0)
   // Off after a direction switch or Previous/Next, so focus stays on that control until a card is graded.
   const [focusPrompt, setFocusPrompt] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -92,6 +96,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
       setIndex(index < rest.length ? index : 0)
       setShown(false)
       setTyped('')
+      setHints(0)
       setFocusPrompt(true)
       setCards(rest.length > 0 ? rest : undefined)
       // Asking again at the end brings back the words that weren't known, and the next batch.
@@ -108,6 +113,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
     setIndex(index + step)
     setShown(false)
     setTyped('')
+    setHints(0)
     setFocusPrompt(false)
   }
 
@@ -121,6 +127,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
     setCards(undefined)
     setShown(false)
     setTyped('')
+    setHints(0)
     setFocusPrompt(false)
     void run('Loading the review', () => loadDue(groupId, reviewed))
   }
@@ -219,6 +226,8 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
   // A gap takes only the form the sentence uses.
   const expected = answers ? answers[0] : gapped ? form : word.ukrainian
   const correct = (answers ?? [expected]).some((answer) => normalize(typed) === normalize(answer))
+  // Without the stress mark, so that it doesn't count as a letter.
+  const letters = expected.replace(/\u0301/g, '')
   // With several meanings, the sentence tells which is asked; its translation would give the answer away.
   const spelling = word.ukrainian.toLowerCase()
   const severalMeanings = (words?.filter((w) => w.ukrainian.toLowerCase() === spelling).length ?? 0) > 1
@@ -327,6 +336,11 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
                 onChange={(e) => setTyped(e.currentTarget.value)}
               />
               <Button type="submit">Check</Button>
+              {rules && (
+                <Button variant="default" disabled={hints > letters.length} onClick={() => setHints(hints + 1)}>
+                  Hint
+                </Button>
+              )}
             </Group>
           </form>
         ) : (
@@ -334,6 +348,16 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
             Show translation
           </Button>
         ))}
+      {!shown && rules && hints > 0 && (
+        <Stack gap="xs" maw="100%">
+          {hints > 1 && (
+            <Text lang="uk" role="status" ta="center" ff="heading" size="xl">
+              {letters.slice(0, hints - 1)}…
+            </Text>
+          )}
+          {rules}
+        </Stack>
+      )}
       {shown && (
         <>
           {typing ? (

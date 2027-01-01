@@ -66,6 +66,18 @@ export default function Verbs(props: Omit<Props, 'grammar' | 'plural' | 'tense'>
     return stored && stored in lessons ? (stored as keyof typeof lessons) : 'present'
   })
   const lesson = lessons[tense]
+  const rules = (
+    <>
+      <List spacing={4}>
+        {lesson.rules.map(([verb, ending, examples]) => (
+          <List.Item key={verb}>
+            {verb}: {ending} (<span lang="uk">{examples}</span>)
+          </List.Item>
+        ))}
+      </List>
+      <Text>{lesson.note}</Text>
+    </>
+  )
 
   return (
     <Stack>
@@ -89,19 +101,12 @@ export default function Verbs(props: Omit<Props, 'grammar' | 'plural' | 'tense'>
           <Accordion.Panel>
             <Stack gap="xs">
               <Text>{lesson.use}</Text>
-              <List spacing={4}>
-                {lesson.rules.map(([verb, ending, examples]) => (
-                  <List.Item key={verb}>
-                    {verb}: {ending} (<span lang="uk">{examples}</span>)
-                  </List.Item>
-                ))}
-              </List>
-              <Text>{lesson.note}</Text>
+              {rules}
             </Stack>
           </Accordion.Panel>
         </Accordion.Item>
       </Accordion>
-      <Review key={tense} {...props} tense={tense} />
+      <Review key={tense} {...props} tense={tense} rules={tense === 'aspect' ? undefined : rules} />
     </Stack>
   )
 }

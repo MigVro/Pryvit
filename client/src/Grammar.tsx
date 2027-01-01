@@ -242,6 +242,18 @@ export default function Grammar(props: Omit<Props, 'grammar' | 'plural' | 'tense
   const grammar = chosen === 'nominative' && !plural ? 'accusative' : chosen
   const lesson =
     plural && grammar !== 'nominative' ? { ...lessons[grammar], ...pluralLessons[grammar] } : lessons[grammar]
+  const rules = (
+    <>
+      <List spacing={4}>
+        {lesson.rules.map(([noun, ending, examples]) => (
+          <List.Item key={noun}>
+            {noun}: {ending} (<span lang="uk">{examples}</span>)
+          </List.Item>
+        ))}
+      </List>
+      <Text>{lesson.note}</Text>
+    </>
+  )
 
   return (
     <Stack>
@@ -275,19 +287,12 @@ export default function Grammar(props: Omit<Props, 'grammar' | 'plural' | 'tense
           <Accordion.Panel>
             <Stack gap="xs">
               <Text>{lesson.use}</Text>
-              <List spacing={4}>
-                {lesson.rules.map(([noun, ending, examples]) => (
-                  <List.Item key={noun}>
-                    {noun}: {ending} (<span lang="uk">{examples}</span>)
-                  </List.Item>
-                ))}
-              </List>
-              <Text>{lesson.note}</Text>
+              {rules}
             </Stack>
           </Accordion.Panel>
         </Accordion.Item>
       </Accordion>
-      <Review key={`${grammar} ${plural}`} {...props} grammar={grammar} plural={plural} />
+      <Review key={`${grammar} ${plural}`} {...props} grammar={grammar} plural={plural} rules={rules} />
     </Stack>
   )
 }
