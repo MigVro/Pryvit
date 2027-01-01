@@ -17,8 +17,8 @@ export type Props = {
   grammar?: 'nominative' | 'accusative' | 'locative' | 'genitive' | 'dative' | 'instrumental' | 'vocative'
   // Drills that case in the plural.
   plural?: boolean
-  // Drills this tense of the verbs instead.
-  tense?: 'present' | 'past' | 'future'
+  // Drills this tense of the verbs instead, or their partner of the other aspect.
+  tense?: 'present' | 'past' | 'future' | 'aspect'
 }
 
 const directionKey = 'reviewDirection'
@@ -208,8 +208,11 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
   // Without a stored form an inflected word isn't found; without a gap the card is asked as EN → UK.
   const form = word.sentenceForm ?? word.ukrainian
   const answers = drill ? (word.forms ?? []) : undefined
+  const lemma = word.stressed ?? word.ukrainian
   const gapped = drill
-    ? `${word.frame} _____ (${word.stressed ?? word.ukrainian}).`
+    ? tense === 'aspect'
+      ? `${lemma} (${word.aspect}) → _____ (${word.aspect === 'perfective' ? 'imperfective' : 'perfective'})`
+      : `${word.frame} _____ (${lemma}).`
     : direction === 'fill' && word.sentence
       ? gap(word.sentence, form)
       : undefined
@@ -311,7 +314,9 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
                 key={word.id}
                 aria-label="Ukrainian word"
                 placeholder={
-                  drill
+                  tense === 'aspect'
+                    ? 'Partner verb'
+                    : drill
                     ? `${drill[0].toUpperCase()}${drill.slice(1)}${plural ? ' plural' : ''} form`
                     : 'Type it in Ukrainian'
                 }

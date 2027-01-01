@@ -46,6 +46,16 @@ const lessons = {
     ],
     note: <>Both imperfective forms mean the same, and the drill accepts either.</>,
   },
+  aspect: {
+    title: 'aspect (вид дієслова)',
+    use: 'Most verbs come in pairs: the imperfective for a process or habit, the perfective for a finished result.',
+    rules: [
+      ['A prefix makes it perfective', 'по-, на-, про-, з-, с-', 'читати → прочитати, писати → написати'],
+      ['The suffix changes', '-увати, -ати, -яти for the imperfective', 'купити → купувати, дати → давати'],
+      ['A different word', 'learn these by heart', 'брати → взяти, говорити → сказати'],
+    ],
+    note: <>A prefix can also change the meaning, so the drill asks only for the partners the dictionary lists.</>,
+  },
 }
 
 const tenseKey = 'verbTense'
@@ -60,11 +70,12 @@ export default function Verbs(props: Omit<Props, 'grammar' | 'plural' | 'tense'>
   return (
     <Stack>
       <SegmentedControl
-        aria-label="Tense to drill"
+        aria-label="Verb drill"
         data={[
           { value: 'present', label: 'Present' },
           { value: 'past', label: 'Past' },
           { value: 'future', label: 'Future' },
+          { value: 'aspect', label: 'Aspect' },
         ]}
         value={tense}
         onChange={(value) => {

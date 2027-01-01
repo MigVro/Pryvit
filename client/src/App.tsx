@@ -50,6 +50,8 @@ export type Word = {
   frame?: string | null
   // Only in a verb drill: who the form asked for agrees with.
   subject?: string | null
+  // Only in the aspect drill: the word's own aspect.
+  aspect?: 'perfective' | 'imperfective' | null
 }
 
 // The worker marks a word processed when it has done all it can, including what it skipped.
