@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Cryptography;
+using System.Text;
 using Application;
 using Domain;
 
@@ -50,7 +52,9 @@ public class WordsController(
         string? Sentence, string? SentenceTranslation, bool HasSentenceAudio, bool IsProcessed, string[] Groups,
         string? SentenceForm, string? Stressed,
         // Only in a case drill: the accepted answers, the one to show first.
-        string[]? Forms = null);
+        string[]? Forms = null,
+        // Only in a case drill: the words before the gap.
+        string? Frame = null);
 
     [HttpGet]
     public async Task<IEnumerable<WordResponse>> List(CancellationToken cancellationToken) =>
@@ -80,7 +84,11 @@ public class WordsController(
                 due.Select(w => w.Ukrainian).ToList(), grammaticalCase, query.Number, cancellationToken))
             // Ignoring case, as the database matched them.
             .ToLookup(f => f.Lemma, f => f.Form, StringComparer.OrdinalIgnoreCase);
-        return Ok(responses.Select(r => r with { Forms = forms[r.Ukrainian].ToArray() }));
+        return Ok(responses.Select(r => r with
+        {
+            Forms = forms[r.Ukrainian].ToArray(),
+            Frame = CaseDrill.Frame(grammaticalCase, r.Id),
+        }));
     }
 
     [HttpPost("{id:int}/review")]
@@ -330,6 +338,55 @@ public class WordsController(
     [HttpGet("{id:int}/sentence-audio")]
     public Task<IActionResult> SentenceAudio(int id, CancellationToken cancellationToken) =>
         StreamAudioAsync(id, word => word.SentenceAudioBlobName, cancellationToken);
+
+    // The sentence is built here, not sent by the client, so nobody can have any text spoken on our quota.
+    [HttpGet("{id:int}/drill-audio")]
+    public async Task<IActionResult> DrillAudio(
+        int id, [Required, EnumDataType(typeof(ReviewDirection))] ReviewDirection? direction,
+        [FromServices] ISpeech speech, CancellationToken cancellationToken)
+    {
+        if (CaseDrill.Case(direction!.Value) is not { } grammaticalCase)
+        {
+            return BadRequest();
+        }
+
+        var word = await words.GetAsync(id, cancellationToken);
+        if (word is null || word.OwnerId != OwnerId)
+        {
+            return NotFound();
+        }
+
+        var forms = await words.GetNounFormsAsync(
+            [word.Ukrainian], grammaticalCase, CaseDrill.Number(direction.Value), cancellationToken);
+        if (forms.Count == 0)
+        {
+            return NotFound();
+        }
+
+        // Without the stress mark: how the voice reads it is unchecked.
+        var sentence = $"{CaseDrill.Frame(grammaticalCase, id)} {forms[0].Form.Replace("\u0301", "")}.";
+        // Named by the text, so words and users share a recording and a changed frame never plays an old one.
+        var blobName = $"drill/{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sentence)))}.mp3";
+        if (await audio.OpenAsync(blobName, cancellationToken) is { } stored)
+        {
+            return File(stored, "audio/mpeg");
+        }
+
+        byte[] spoken;
+        try
+        {
+            spoken = await speech.SynthesizeSentenceAsync(sentence, cancellationToken);
+        }
+        catch (HttpRequestException e)
+        {
+            logger.LogError(e, "Speaking the drill sentence of word {WordId} failed", id);
+            return Problem("The sentence couldn't be spoken; try again in a minute.",
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+
+        await audio.SaveAsync(blobName, spoken, cancellationToken);
+        return File(spoken, "audio/mpeg");
+    }
 
     // Streamed through the API so the storage account stays private and the owner check applies.
     private async Task<IActionResult> StreamAudioAsync(

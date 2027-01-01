@@ -1,3 +1,4 @@
+using Azure.Core;
 using Azure.Identity;
 using Azure.Monitor.OpenTelemetry.AspNetCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -29,6 +30,11 @@ builder.Services.AddAzureClients(clients =>
 builder.Services.AddSingleton<IWordQueue, StorageWordQueue>();
 builder.Services.AddSingleton<IAudioStore, BlobAudioStore>();
 builder.Services.AddSingleton(TimeProvider.System);
+// Only the drill audio speaks, so a local run without these settings still starts.
+builder.Services.AddOptions<SpeechOptions>().BindConfiguration("Speech")
+    .Validate(o => o.Region != "" && o.ResourceId != "", "Speech:Region and Speech:ResourceId are not configured.");
+builder.Services.AddSingleton<TokenCredential>(_ => new DefaultAzureCredential());
+builder.Services.AddHttpClient<ISpeech, AzureSpeech>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>

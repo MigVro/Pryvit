@@ -7,22 +7,9 @@ public enum UpdateResult { Saved, Duplicate, NotFound }
 /// <param name="GroupId">Null for the words of every group and of none.</param>
 public record DueWordsQuery(Guid OwnerId, DateTime Now, int Limit, int? GroupId, ReviewDirection Direction)
 {
-    /// <summary>The case a case drill asks for; null in the word directions.</summary>
-    public GrammaticalCase? Case => Direction switch
-    {
-        ReviewDirection.Accusative or ReviewDirection.PluralAccusative => GrammaticalCase.Accusative,
-        ReviewDirection.Locative or ReviewDirection.PluralLocative => GrammaticalCase.Locative,
-        ReviewDirection.Genitive or ReviewDirection.PluralGenitive => GrammaticalCase.Genitive,
-        ReviewDirection.Dative or ReviewDirection.PluralDative => GrammaticalCase.Dative,
-        ReviewDirection.Instrumental or ReviewDirection.PluralInstrumental => GrammaticalCase.Instrumental,
-        ReviewDirection.Vocative or ReviewDirection.PluralVocative => GrammaticalCase.Vocative,
-        ReviewDirection.PluralNominative => GrammaticalCase.Nominative,
-        _ => null,
-    };
+    public GrammaticalCase? Case => CaseDrill.Case(Direction);
 
-    /// <summary>The number a case drill asks for.</summary>
-    public GrammaticalNumber Number =>
-        Direction >= ReviewDirection.PluralNominative ? GrammaticalNumber.Plural : GrammaticalNumber.Singular;
+    public GrammaticalNumber Number => CaseDrill.Number(Direction);
 }
 
 public interface IWordRepository

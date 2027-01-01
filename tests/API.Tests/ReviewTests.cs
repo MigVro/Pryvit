@@ -188,6 +188,35 @@ public class ReviewTests(ApiFactory factory)
         Assert.Equal(2, (await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=accusative"))!.Count);
     }
 
+    [Fact]
+    public async Task Drill_audio_speaks_the_shown_sentence_once()
+    {
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PryvitDbContext>();
+            await db.NounForms.ExecuteDeleteAsync();
+            db.NounForms.Add(new() { Lemma = "друг", Case = GrammaticalCase.Genitive, Form = "дру\u0301га" });
+            await db.SaveChangesAsync();
+        }
+
+        var client = ClientForNewUser();
+        var noun = await AddAsync(client, "друг", "friend");
+        var card = Assert.Single((await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=genitive"))!);
+        var url = $"/words/{noun.Id}/drill-audio?direction=genitive";
+
+        Assert.Equal(HttpStatusCode.NotFound, (await ClientForNewUser().GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.GetAsync($"/words/{noun.Id}/drill-audio?direction=forward")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync($"/words/{noun.Id}/drill-audio?direction=dative")).StatusCode);
+
+        var first = await client.GetByteArrayAsync(url);
+        var second = await client.GetByteArrayAsync(url);
+
+        Assert.Equal(first, second);
+        Assert.Equal([$"{card.Frame} друга."], factory.Speech.Sentences);
+    }
+
     private static NounForm Plural(string lemma, GrammaticalCase grammaticalCase, string form) =>
         new() { Lemma = lemma, Case = grammaticalCase, Number = GrammaticalNumber.Plural, Form = form };
 

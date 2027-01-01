@@ -55,12 +55,15 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             });
             services.AddSingleton<IWordQueue>(Queue);
             services.AddSingleton<IAudioStore>(Audio);
+            services.AddSingleton<ISpeech>(Speech);
         });
     }
 
     public FakeWordQueue Queue { get; } = new();
 
     public FakeAudioStore Audio { get; } = new();
+
+    public FakeSpeech Speech { get; } = new();
 
     public async Task InitializeAsync()
     {
