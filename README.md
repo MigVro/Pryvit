@@ -59,12 +59,18 @@ Adding a word:
 
 On the Read tab you paste a Ukrainian text and tap the words you don't know; each is added with the sentence it came from, which then serves as its example.
 
+The Grammar tab teaches six noun cases (accusative, genitive, dative, instrumental, locative and vocative), singular only: a short lesson, then a drill that has you type the right form of a noun from your own list into a fixed sentence.
+
+You can import and export words as CSV (`ukrainian,translation,groups`, with `;` between groups). The worker adds imported words a few at a time, to stay within the free tiers.
+
 Reviews use Leitner spaced repetition: a known word comes back after 1, 2, 4, 8, 16 and then 32 days. You can review in four ways, and each word keeps its own progress in each:
 
 - **UK → EN:** see the Ukrainian, recall the meaning.
 - **EN → UK:** see the English, type the Ukrainian.
 - **Listen:** hear the word before you see it.
 - **Fill in:** type the word into a gap in its example sentence.
+
+One spelling can have several meanings, each saved as its own word. Where Wiktionary has an unambiguous stress mark, it is shown.
 
 Words can be put in groups (several per word) to filter the list or review one group. You can also bring a word back for review, or reset a group's progress.
 
@@ -80,6 +86,10 @@ Words can be put in groups (several per word) to filter the list or review one g
 - **CI:** GitHub Actions builds and tests every push. On `main` it deploys the client with OIDC; the API, worker and database migrations are deployed by hand.
 
 Known limit: if queueing a new word fails, the word is saved but gets no translation and audio until you edit and save it.
+
+## Data
+
+Stress marks and noun forms come from [Wiktionary](https://en.wiktionary.org) through the [kaikki.org](https://kaikki.org) extract, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The scripts in [`scripts`](scripts) build and load them, so a fresh local database has none.
 
 ## Run locally
 
