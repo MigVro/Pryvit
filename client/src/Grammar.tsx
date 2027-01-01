@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Accordion, List, SegmentedControl, Select, Stack, Text } from '@mantine/core'
+import Adjectives from './Adjectives.tsx'
 import Review, { type Props } from './Review.tsx'
 
 // In the order of the dropdown.
@@ -249,7 +250,31 @@ const pluralLessons = {
 const caseKey = 'grammarCase'
 const numberKey = 'grammarNumber'
 
-export default function Grammar(props: Omit<Props, 'grammar' | 'plural' | 'tense'>) {
+const partKey = 'grammarPart'
+
+export default function Grammar(props: Omit<Props, 'grammar' | 'plural' | 'tense' | 'adjective'>) {
+  const [part, setPart] = useState(() => localStorage.getItem(partKey) ?? 'nouns')
+
+  return (
+    <Stack>
+      <SegmentedControl
+        aria-label="Part of speech to drill"
+        data={[
+          { value: 'nouns', label: 'Nouns' },
+          { value: 'adjectives', label: 'Adjectives' },
+        ]}
+        value={part}
+        onChange={(value) => {
+          setPart(value)
+          localStorage.setItem(partKey, value)
+        }}
+      />
+      {part === 'adjectives' ? <Adjectives {...props} /> : <Nouns {...props} />}
+    </Stack>
+  )
+}
+
+function Nouns(props: Omit<Props, 'grammar' | 'plural' | 'tense' | 'adjective'>) {
   const [plural, setPlural] = useState(() => localStorage.getItem(numberKey) === 'plural')
   const [chosen, setGrammar] = useState<keyof typeof lessons>(() => {
     const stored = localStorage.getItem(caseKey)

@@ -52,6 +52,9 @@ export type Word = {
   subject?: string | null
   // Only in the aspect drill: the word's own aspect.
   aspect?: 'perfective' | 'imperfective' | null
+  // Only in an adjective drill: the word after the gap, and the gender it was chosen for.
+  noun?: string | null
+  gender?: string | null
 }
 
 // The worker marks a word processed when it has done all it can, including what it skipped.
