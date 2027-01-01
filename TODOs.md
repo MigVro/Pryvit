@@ -45,4 +45,4 @@ Ideas to make Pryvit more effective. Suggested order: 1, 3, 2.
 ## Grammar
 
 17. **Plural drills** (2026-12-31). The cases in the plural, nominative included (стіл → столи). Done and deployed 2027-01-01.
-18. **Verb tenses** (2026-12-31). Conjugation by tense, and aspect.
+18. **Verb tenses** (2026-12-31). Conjugation by tense, and aspect. Done 2027-01-01: present, past, future and typing the aspect partner, live.
