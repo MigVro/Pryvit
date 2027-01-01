@@ -10,6 +10,7 @@ public class PryvitDbContext(DbContextOptions<PryvitDbContext> options) : DbCont
     public DbSet<WordReview> WordReviews => Set<WordReview>();
     public DbSet<StressForm> StressForms => Set<StressForm>();
     public DbSet<NounForm> NounForms => Set<NounForm>();
+    public DbSet<VerbForm> VerbForms => Set<VerbForm>();
     public DbSet<ImportedWord> ImportedWords => Set<ImportedWord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -46,6 +47,13 @@ public class PryvitDbContext(DbContextOptions<PryvitDbContext> options) : DbCont
             // Lemma keeps the default collation: it is compared with Words.Ukrainian.
             form.Property(f => f.Lemma).HasMaxLength(NounForm.MaxLength);
             form.Property(f => f.Form).HasMaxLength(NounForm.MaxLength).UseCollation("Latin1_General_100_BIN2");
+        });
+        modelBuilder.Entity<VerbForm>(form =>
+        {
+            form.HasKey(f => new { f.Lemma, f.Tense, f.Subject, f.Form });
+            // As for NounForm: Lemma is compared with Words.Ukrainian, and stress marks tell forms apart.
+            form.Property(f => f.Lemma).HasMaxLength(VerbForm.MaxLemmaLength);
+            form.Property(f => f.Form).HasMaxLength(VerbForm.MaxLength).UseCollation("Latin1_General_100_BIN2");
         });
         modelBuilder.Entity<WordReview>().HasKey(r => new { r.WordId, r.Direction });
         modelBuilder.Entity<WordGroup>(group =>

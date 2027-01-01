@@ -102,6 +102,31 @@ namespace Infrastructure.Migrations
                     b.ToTable("StressForms");
                 });
 
+            modelBuilder.Entity("Domain.VerbForm", b =>
+                {
+                    b.Property<string>("Lemma")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("Tense")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Subject")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Form")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<bool>("IsAlternative")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Lemma", "Tense", "Subject", "Form");
+
+                    b.ToTable("VerbForms");
+                });
+
             modelBuilder.Entity("Domain.Word", b =>
                 {
                     b.Property<int>("Id")
