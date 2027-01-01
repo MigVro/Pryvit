@@ -161,6 +161,22 @@ const lessons = {
       </>
     ),
   },
+  numeral: {
+    title: 'numbers (числівники)',
+    use: 'The last digits of a number decide the form of the noun after it.',
+    rules: [
+      ['1, 21, 31… but not 11', 'the dictionary form', '1 книга, 21 стіл'],
+      ['2–4, 22–24… but not 12–14', 'the nominative plural', '2 столи, 3 книги, 24 вікна'],
+      ['All others', 'the genitive plural', '5 книг, 11 столів, 100 вікон'],
+    ],
+    note: (
+      <>
+        <span lang="uk">Один</span> and <span lang="uk">два</span> agree in gender:{' '}
+        <span lang="uk">одна книга, два столи, дві книги</span>. Nouns in <span lang="uk">-анин, -янин</span> and like{' '}
+        <span lang="uk">ім’я</span> differ after 2–4, so they aren’t drilled.
+      </>
+    ),
+  },
 }
 
 // The plural endings; what each case is used for doesn't change.
@@ -240,8 +256,12 @@ export default function Grammar(props: Omit<Props, 'grammar' | 'plural' | 'tense
     return stored && stored in lessons ? (stored as keyof typeof lessons) : 'accusative'
   })
   const grammar = chosen === 'nominative' && !plural ? 'accusative' : chosen
+  // The number decides between singular and plural, so there is nothing to switch.
+  const numbers = grammar === 'numeral'
   const lesson =
-    plural && grammar !== 'nominative' ? { ...lessons[grammar], ...pluralLessons[grammar] } : lessons[grammar]
+    plural && grammar !== 'nominative' && grammar !== 'numeral'
+      ? { ...lessons[grammar], ...pluralLessons[grammar] }
+      : lessons[grammar]
   const rules = (
     <>
       <List spacing={4}>
@@ -257,24 +277,26 @@ export default function Grammar(props: Omit<Props, 'grammar' | 'plural' | 'tense
 
   return (
     <Stack>
-      <SegmentedControl
-        aria-label="Number to drill"
-        data={[
-          { value: 'singular', label: 'Singular' },
-          { value: 'plural', label: 'Plural' },
-        ]}
-        value={plural ? 'plural' : 'singular'}
-        onChange={(value) => {
-          setPlural(value === 'plural')
-          localStorage.setItem(numberKey, value)
-        }}
-      />
+      {!numbers && (
+        <SegmentedControl
+          aria-label="Number to drill"
+          data={[
+            { value: 'singular', label: 'Singular' },
+            { value: 'plural', label: 'Plural' },
+          ]}
+          value={plural ? 'plural' : 'singular'}
+          onChange={(value) => {
+            setPlural(value === 'plural')
+            localStorage.setItem(numberKey, value)
+          }}
+        />
+      )}
       <Select
         aria-label="Case to drill"
         allowDeselect={false}
         data={Object.keys(lessons)
           .filter((value) => plural || value !== 'nominative')
-          .map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }))}
+          .map((value) => ({ value, label: value === 'numeral' ? 'Numbers' : value[0].toUpperCase() + value.slice(1) }))}
         value={grammar}
         onChange={(value) => {
           setGrammar(value as keyof typeof lessons)
@@ -283,7 +305,10 @@ export default function Grammar(props: Omit<Props, 'grammar' | 'plural' | 'tense
       />
       <Accordion variant="separated">
         <Accordion.Item value="lesson">
-          <Accordion.Control>Lesson: {lesson.title}, {plural ? 'plural' : 'singular'}</Accordion.Control>
+          <Accordion.Control>
+            Lesson: {lesson.title}
+            {!numbers && `, ${plural ? 'plural' : 'singular'}`}
+          </Accordion.Control>
           <Accordion.Panel>
             <Stack gap="xs">
               <Text>{lesson.use}</Text>
@@ -292,7 +317,7 @@ export default function Grammar(props: Omit<Props, 'grammar' | 'plural' | 'tense
           </Accordion.Panel>
         </Accordion.Item>
       </Accordion>
-      <Review key={`${grammar} ${plural}`} {...props} grammar={grammar} plural={plural} rules={rules} />
+      <Review key={`${grammar} ${plural}`} {...props} grammar={grammar} plural={!numbers && plural} rules={rules} />
     </Stack>
   )
 }

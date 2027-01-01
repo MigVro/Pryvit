@@ -15,6 +15,8 @@ export type Props = {
   groups: { id: number; name: string }[]
   // Drills this case of the nouns instead of offering the word directions.
   grammar?: 'nominative' | 'accusative' | 'locative' | 'genitive' | 'dative' | 'instrumental' | 'vocative'
+    // Not a case: the noun after a number, which has no audio.
+    | 'numeral'
   // Drills that case in the plural.
   plural?: boolean
   // Drills this tense of the verbs instead, or their partner of the other aspect.
@@ -239,7 +241,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
         : word.sentence
       : undefined
   // A case drill speaks its whole sentence; the word's own audio is only the dictionary form.
-  const playButton = (drill || word.hasAudio) && (
+  const playButton = grammar !== 'numeral' && (drill || word.hasAudio) && (
     <Button
       variant="subtle"
       onClick={() =>
@@ -325,6 +327,8 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
                 placeholder={
                   tense === 'aspect'
                     ? 'Partner verb'
+                    : drill === 'numeral'
+                    ? 'Noun form'
                     : drill
                     ? `${drill[0].toUpperCase()}${drill.slice(1)}${plural ? ' plural' : ''} form`
                     : 'Type it in Ukrainian'
