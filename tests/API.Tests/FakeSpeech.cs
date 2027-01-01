@@ -9,7 +9,7 @@ public class FakeSpeech : ISpeech
     public ConcurrentQueue<string> Sentences { get; } = new();
 
     public Task<byte[]> SynthesizeWordAsync(string ukrainian, CancellationToken cancellationToken) =>
-        Task.FromResult(Encoding.UTF8.GetBytes(ukrainian));
+        SynthesizeSentenceAsync(ukrainian, cancellationToken);
 
     public Task<byte[]> SynthesizeSentenceAsync(string ukrainian, CancellationToken cancellationToken)
     {

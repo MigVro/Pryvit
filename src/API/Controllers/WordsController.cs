@@ -56,7 +56,9 @@ public class WordsController(
         // Only in a case or verb drill: the words before the gap.
         string? Frame = null,
         // Only in a verb drill: who the form asked for agrees with.
-        [property: JsonConverter(typeof(JsonStringEnumConverter))] VerbSubject? Subject = null);
+        [property: JsonConverter(typeof(JsonStringEnumConverter))] VerbSubject? Subject = null,
+        // Only in the aspect drill: the word's own aspect, "perfective" or "imperfective".
+        string? Aspect = null);
 
     // Subject is needed in a verb drill only: the card says which was asked.
     public record DrillAudioRequest(
@@ -96,6 +98,17 @@ public class WordsController(
                     Frame = VerbDrill.Pronoun(subject),
                     Subject = subject,
                 };
+            }));
+        }
+
+        if (query.Partner)
+        {
+            var partners = (await words.GetVerbPartnersAsync(due.Select(w => w.Ukrainian).ToList(), cancellationToken))
+                .ToLookup(p => p.Lemma, StringComparer.OrdinalIgnoreCase);
+            return Ok(responses.Select(r => r with
+            {
+                Forms = partners[r.Ukrainian].Select(p => p.Partner).ToArray(),
+                Aspect = partners[r.Ukrainian].First().IsPerfective ? "imperfective" : "perfective",
             }));
         }
 
@@ -372,7 +385,8 @@ public class WordsController(
         var direction = request.Direction!.Value;
         var grammaticalCase = CaseDrill.Case(direction);
         var tense = VerbDrill.Tense(direction);
-        if (grammaticalCase is null && (tense is null || request.Subject is null))
+        var partner = direction == ReviewDirection.VerbAspect;
+        if (grammaticalCase is null && !partner && (tense is null || request.Subject is null))
         {
             return BadRequest();
         }
@@ -383,9 +397,13 @@ public class WordsController(
             return NotFound();
         }
 
-        string? frame;
+        string? frame = null;
         string? form;
-        if (grammaticalCase is { } askedCase)
+        if (partner)
+        {
+            form = (await words.GetVerbPartnersAsync([word.Ukrainian], cancellationToken)).FirstOrDefault()?.Partner;
+        }
+        else if (grammaticalCase is { } askedCase)
         {
             frame = CaseDrill.Frame(askedCase, id);
             form = (await words.GetNounFormsAsync(
@@ -404,7 +422,8 @@ public class WordsController(
         }
 
         // Without the stress mark: how the voice reads it is unchecked.
-        var sentence = $"{frame} {form.Replace("\u0301", "")}.";
+        var plain = form.Replace("\u0301", "");
+        var sentence = partner ? plain : $"{frame} {plain}.";
         // Named by the text, so words and users share a recording and a changed frame never plays an old one.
         var blobName = $"drill/{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sentence)))}.mp3";
         if (await audio.OpenAsync(blobName, cancellationToken) is { } stored)
@@ -415,7 +434,10 @@ public class WordsController(
         byte[] spoken;
         try
         {
-            spoken = await speech.SynthesizeSentenceAsync(sentence, cancellationToken);
+            // A lone word takes the word voice, which reads it right more often.
+            spoken = partner
+                ? await speech.SynthesizeWordAsync(sentence, cancellationToken)
+                : await speech.SynthesizeSentenceAsync(sentence, cancellationToken);
         }
         catch (HttpRequestException e)
         {

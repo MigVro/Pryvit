@@ -255,6 +255,31 @@ public class ReviewTests(ApiFactory factory)
         Assert.Contains("Вона читала.", factory.Speech.Sentences);
     }
 
+    [Fact]
+    public async Task Aspect_drill_asks_for_the_partner_and_speaks_it()
+    {
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PryvitDbContext>();
+            await db.VerbPartners.ExecuteDeleteAsync();
+            db.VerbPartners.AddRange(
+                new() { Lemma = "чекати", Partner = "почека\u0301ти", IsPerfective = true },
+                new() { Lemma = "чекати", Partner = "зачека\u0301ти", IsPerfective = true });
+            await db.SaveChangesAsync();
+        }
+
+        var client = ClientForNewUser();
+        var verb = await AddAsync(client, "чекати", "wait");
+        await AddAsync(client, "бути", "be");
+
+        var card = Assert.Single((await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=verbAspect"))!);
+        Assert.Equal("imperfective", card.Aspect);
+        Assert.Equal(["зачека\u0301ти", "почека\u0301ти"], card.Forms!);
+
+        (await client.GetAsync($"/words/{verb.Id}/drill-audio?direction=verbAspect")).EnsureSuccessStatusCode();
+        Assert.Contains("зачекати", factory.Speech.Sentences);
+    }
+
     private static VerbForm Verb(
         string lemma, VerbTense tense, VerbSubject subject, string form, bool isAlternative = false) =>
         new() { Lemma = lemma, Tense = tense, Subject = subject, Form = form, IsAlternative = isAlternative };
