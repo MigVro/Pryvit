@@ -23,15 +23,17 @@ export type Props = {
   tense?: 'present' | 'past' | 'future' | 'aspect'
   // Drills this case of the adjectives instead.
   adjective?: 'nominative' | 'genitive' | 'dative' | 'accusative' | 'instrumental' | 'locative'
+  // Drills the noun after a preposition instead.
+  preposition?: boolean
   // The drill's rule table, offered as the first hint.
   rules?: ReactNode
 }
 
 const directionKey = 'reviewDirection'
 const groupKey = 'reviewGroup'
-export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar, plural, tense, adjective, words, rules }: Props) {
+export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar, plural, tense, adjective, preposition, words, rules }: Props) {
   // The case, verb and adjective drills bring their own direction, frame and accepted answers.
-  const drill = grammar ?? tense ?? adjective
+  const drill = grammar ?? tense ?? adjective ?? (preposition ? 'preposition' : undefined)
   // The ID of the only group to review; null reviews every word.
   const [group, setGroup] = useState(() => localStorage.getItem(groupKey))
   // undefined while loading; the words not yet graded in this round.
@@ -45,6 +47,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
     () =>
       (tense && `verb${tense[0].toUpperCase()}${tense.slice(1)}`) ??
       (adjective && `adjective${adjective[0].toUpperCase()}${adjective.slice(1)}`) ??
+      (preposition ? 'preposition' : undefined) ??
       (grammar && plural ? `plural${grammar[0].toUpperCase()}${grammar.slice(1)}` : grammar) ??
       localStorage.getItem(directionKey) ??
       'forward',
@@ -200,7 +203,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
         {groupPicker}
         {directionPicker}
         <Text ta="center">
-          Nothing to review right now. {adjective ? 'Due adjectives from your words' : grammar ? 'Due nouns from your words' : tense ? 'Due verbs from your words' : 'New and due words'} appear here.
+          Nothing to review right now. {adjective ? 'Due adjectives from your words' : grammar || preposition ? 'Due nouns from your words' : tense ? 'Due verbs from your words' : 'New and due words'} appear here.
         </Text>
         <Button
           variant="default"
@@ -252,7 +255,9 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
           // A verb card asks one subject, and the audio must say the same.
           const subject = word.subject ? `&subject=${word.subject}` : ''
           const gender = word.gender ? `&gender=${word.gender}` : ''
-          return playAudio(word, drill ? `drill-audio?direction=${direction}${subject}${gender}` : 'audio')
+          // The preposition drill picks a preposition for each card, so the audio must be told which.
+          const frame = preposition ? `&frame=${encodeURIComponent(word.frame!)}` : ''
+          return playAudio(word, drill ? `drill-audio?direction=${direction}${subject}${gender}${frame}` : 'audio')
         })
       }
     >
@@ -331,7 +336,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
                 placeholder={
                   tense === 'aspect'
                     ? 'Partner verb'
-                    : drill === 'numeral'
+                    : drill === 'numeral' || preposition
                     ? 'Noun form'
                     : adjective
                     ? 'Adjective form'
