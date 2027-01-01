@@ -17,13 +17,21 @@ public class SpeechOptions
 /// <summary>Speech text-to-speech over REST: the Speech SDK needs native libraries, this needs only HTTP.</summary>
 public class AzureSpeech(HttpClient http, TokenCredential credential, IOptions<SpeechOptions> options) : ISpeech
 {
-    private const string Voice = "uk-UA-PolinaNeural";
+    // Polina reads the bare кіт like кінь; Ostap doesn't.
+    private const string WordVoice = "uk-UA-OstapNeural";
+    private const string SentenceVoice = "uk-UA-PolinaNeural";
     private static readonly TokenRequestContext TokenScope = new(["https://cognitiveservices.azure.com/.default"]);
 
-    public async Task<byte[]> SynthesizeAsync(string ukrainian, CancellationToken cancellationToken)
+    public Task<byte[]> SynthesizeWordAsync(string ukrainian, CancellationToken cancellationToken) =>
+        SynthesizeAsync(WordVoice, ukrainian, cancellationToken);
+
+    public Task<byte[]> SynthesizeSentenceAsync(string ukrainian, CancellationToken cancellationToken) =>
+        SynthesizeAsync(SentenceVoice, ukrainian, cancellationToken);
+
+    private async Task<byte[]> SynthesizeAsync(string voice, string ukrainian, CancellationToken cancellationToken)
     {
         var token = await credential.GetTokenAsync(TokenScope, cancellationToken);
-        var ssml = $"<speak version='1.0' xml:lang='uk-UA'><voice name='{Voice}'>{SecurityElement.Escape(ukrainian)}</voice></speak>";
+        var ssml = $"<speak version='1.0' xml:lang='uk-UA'><voice name='{voice}'>{SecurityElement.Escape(ukrainian)}</voice></speak>";
 
         using var request = new HttpRequestMessage(HttpMethod.Post,
             $"https://{options.Value.Region}.tts.speech.microsoft.com/cognitiveservices/v1");

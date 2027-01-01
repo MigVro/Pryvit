@@ -42,7 +42,7 @@ public class WordProcessor(
             // shortcut: the name ignores the text, so two workers on one edited word could overwrite new audio
             // with old; name the blob by text too before allowing more than one worker replica.
             var blobName = $"{wordId}.mp3";
-            await audio.SaveAsync(blobName, await generators.Speech.SynthesizeAsync(word.Ukrainian, cancellationToken), cancellationToken);
+            await audio.SaveAsync(blobName, await generators.Speech.SynthesizeWordAsync(word.Ukrainian, cancellationToken), cancellationToken);
             await words.SetAudioAsync(wordId, word.Ukrainian, blobName, cancellationToken);
             logger.LogInformation("Generated audio for word {WordId}", wordId);
         }
@@ -95,7 +95,7 @@ public class WordProcessor(
         {
             // shortcut: like the word's audio, the name ignores the text; see above.
             var blobName = $"{wordId}-sentence.mp3";
-            await audio.SaveAsync(blobName, await generators.Speech.SynthesizeAsync(sentence, cancellationToken), cancellationToken);
+            await audio.SaveAsync(blobName, await generators.Speech.SynthesizeSentenceAsync(sentence, cancellationToken), cancellationToken);
             await words.SetSentenceAudioAsync(wordId, sentence, blobName, cancellationToken);
             logger.LogInformation("Generated sentence audio for word {WordId}", wordId);
         }

@@ -193,6 +193,7 @@ public class WordProcessorTests(ApiFactory factory)
     {
         public static readonly byte[] Audio = [1, 2, 3];
 
-        public Task<byte[]> SynthesizeAsync(string ukrainian, CancellationToken cancellationToken) => Task.FromResult(Audio);
+        public Task<byte[]> SynthesizeWordAsync(string ukrainian, CancellationToken cancellationToken) => Task.FromResult(Audio);
+        public Task<byte[]> SynthesizeSentenceAsync(string ukrainian, CancellationToken cancellationToken) => Task.FromResult(Audio);
     }
 }
