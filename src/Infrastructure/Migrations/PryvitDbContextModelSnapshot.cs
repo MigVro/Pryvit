@@ -22,6 +22,31 @@ namespace Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Domain.AdjectiveForm", b =>
+                {
+                    b.Property<string>("Lemma")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("Case")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Gender")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Form")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<bool>("IsAlternative")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Lemma", "Case", "Gender", "Form");
+
+                    b.ToTable("AdjectiveForms");
+                });
+
             modelBuilder.Entity("Domain.ImportedWord", b =>
                 {
                     b.Property<int>("Id")
