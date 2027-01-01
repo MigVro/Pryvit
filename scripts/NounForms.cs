@@ -1,7 +1,7 @@
 #:project ../src/Domain
 
 // Builds lemma, case, number, form, isAlternative rows from the Wiktionary extract of kaikki.org (CC BY-SA).
-// Singular only, for now. StressForms.cs downloads the extract.
+// StressForms.cs downloads the extract.
 // dotnet run scripts/NounForms.cs -- <wiktionary.jsonl> <rows.tsv>
 
 using System.Text;
@@ -56,7 +56,11 @@ GrammaticalCase[] cases =
     GrammaticalCase.Accusative, GrammaticalCase.Locative, GrammaticalCase.Genitive, GrammaticalCase.Dative,
     GrammaticalCase.Instrumental, GrammaticalCase.Vocative,
 ];
-var conflicting = cases.ToDictionary(c => c, _ => new List<string>());
+// The nominative singular is the word itself, so only its plural is drilled.
+var slots = cases.Select(c => (Case: c, Number: GrammaticalNumber.Singular))
+    .Concat(cases.Prepend(GrammaticalCase.Nominative).Select(c => (Case: c, Number: GrammaticalNumber.Plural)))
+    .ToArray();
+var conflicting = slots.ToDictionary(c => c, _ => new List<string>());
 foreach (var (lemma, entries) in nouns.OrderBy(n => n.Key, StringComparer.Ordinal))
 {
     // A word is matched by its spelling, so мати "to have" would be drilled as a noun.
@@ -66,25 +70,26 @@ foreach (var (lemma, entries) in nouns.OrderBy(n => n.Key, StringComparer.Ordina
         continue;
     }
 
-    foreach (var grammaticalCase in cases)
+    foreach (var slot in slots)
     {
-        if (Accepted(entries, grammaticalCase) is not { } forms)
+        if (Accepted(entries, slot) is not { } forms)
         {
-            conflicting[grammaticalCase].Add(lemma);
+            conflicting[slot].Add(lemma);
             continue;
         }
 
-        var name = grammaticalCase.ToString().ToLowerInvariant();
-        rows.AddRange(forms.Select(f => $"{lemma}\t{name}\tsingular\t{f.Form}\t{(f.IsAlternative ? 1 : 0)}"));
+        var name = $"{slot.Case}\t{slot.Number}".ToLowerInvariant();
+        rows.AddRange(forms.Where(f => f.Form.Length <= NounForm.MaxLength)
+            .Select(f => $"{lemma}\t{name}\t{f.Form}\t{(f.IsAlternative ? 1 : 0)}"));
     }
 }
 
 File.WriteAllLines(args[1], rows);
 Console.WriteLine($"{nouns.Count} nouns, {rows.Count} rows written to {args[1]}");
 Console.WriteLine($"Skipped, also a verb: {asVerb}");
-foreach (var (grammaticalCase, lemmas) in conflicting)
+foreach (var ((grammaticalCase, number), lemmas) in conflicting)
 {
-    Console.WriteLine($"Skipped {grammaticalCase}, conflicting forms: {lemmas.Count}: {string.Join(", ", lemmas)}");
+    Console.WriteLine($"Skipped {grammaticalCase} {number}, conflicting forms: {lemmas.Count}: {string.Join(", ", lemmas)}");
 }
 
 return 0;
@@ -93,7 +98,7 @@ static bool IsOnlyTagged(JsonElement entry, params string[] wanted) =>
     entry.GetProperty("senses").EnumerateArray().All(sense => sense.TryGetProperty("tags", out var tags)
         && tags.EnumerateArray().Any(t => wanted.Contains(t.GetString())));
 
-// Null when the entry has none of the cases in the singular: indeclinable and plural-only nouns.
+// Null when the entry has no singular forms: indeclinable and plural-only nouns.
 static Noun? Read(JsonElement entry)
 {
     if (!entry.TryGetProperty("forms", out var forms))
@@ -101,7 +106,7 @@ static Noun? Read(JsonElement entry)
         return null;
     }
 
-    var cases = new Dictionary<GrammaticalCase, List<string>>();
+    var cases = new Dictionary<(GrammaticalCase Case, GrammaticalNumber Number), List<string>>();
     foreach (var form in forms.EnumerateArray())
     {
         if (!form.TryGetProperty("source", out var source) || source.GetString() != "declension"
@@ -112,23 +117,26 @@ static Noun? Read(JsonElement entry)
 
         var names = tags.EnumerateArray().Select(t => t.GetString()).ToList();
         var value = Clean(form.GetProperty("form").GetString()!);
+        GrammaticalNumber? number = names.Contains("singular") ? GrammaticalNumber.Singular
+            // Old plurals (лю́де) are listed beside the current ones.
+            : names.Contains("plural") && !names.Contains("archaic") ? GrammaticalNumber.Plural
+            : null;
         // The extract has a few forms in Latin letters (філм → film).
-        if (!names.Contains("singular") || value == "-" || !Regex.IsMatch(Plain(value), Ukrainian))
+        if (number is null || value == "-" || !Regex.IsMatch(Plain(value), Ukrainian))
         {
             continue;
         }
 
         foreach (var grammaticalCase in Enum.GetValues<GrammaticalCase>())
         {
-            if (grammaticalCase == GrammaticalCase.Nominative
-                || !names.Contains(grammaticalCase.ToString().ToLowerInvariant()))
+            if (!names.Contains(grammaticalCase.ToString().ToLowerInvariant()))
             {
                 continue;
             }
 
-            if (!cases.TryGetValue(grammaticalCase, out var values))
+            if (!cases.TryGetValue((grammaticalCase, number.Value), out var values))
             {
-                cases[grammaticalCase] = values = [];
+                cases[(grammaticalCase, number.Value)] = values = [];
             }
 
             values.Add(value);
@@ -138,14 +146,14 @@ static Noun? Read(JsonElement entry)
     var isInanimateMasculine = entry.TryGetProperty("head_templates", out var heads)
         && heads.EnumerateArray().Any(h => h.TryGetProperty("expansion", out var text)
             && text.GetString()!.Contains(" m inan "));
-    return cases.Count == 0 ? null : new Noun(cases, isInanimateMasculine);
+    return !cases.Keys.Any(k => k.Number == GrammaticalNumber.Singular && k.Case != GrammaticalCase.Nominative) ? null : new Noun(cases, isInanimateMasculine);
 }
 
 // Null when two nouns spelled alike share no form in this case (лев, the lion and the coin).
-static List<(string Form, bool IsAlternative)>? Accepted(List<Noun> nouns, GrammaticalCase grammaticalCase)
+static List<(string Form, bool IsAlternative)>? Accepted(List<Noun> nouns, (GrammaticalCase Case, GrammaticalNumber Number) slot)
 {
-    var isAccusative = grammaticalCase == GrammaticalCase.Accusative;
-    List<string> FormsOf(Noun noun) => noun.Cases.GetValueOrDefault(grammaticalCase) ?? [];
+    var hasAlternative = slot == (GrammaticalCase.Accusative, GrammaticalNumber.Singular);
+    List<string> FormsOf(Noun noun) => noun.Cases.GetValueOrDefault(slot) ?? [];
 
     var entries = nouns.Where(n => FormsOf(n).Count > 0).ToList();
     if (entries.Count == 0)
@@ -166,8 +174,8 @@ static List<(string Form, bool IsAlternative)>? Accepted(List<Noun> nouns, Gramm
 
     var usual = entries.SelectMany(FormsOf).ToList();
     // Inanimate masculines in -а/-я also take the genitive as an object: написати листа.
-    var alternative = entries.Where(n => isAccusative && n.IsInanimateMasculine)
-        .SelectMany(n => n.Cases.GetValueOrDefault(GrammaticalCase.Genitive) ?? [])
+    var alternative = entries.Where(n => hasAlternative && n.IsInanimateMasculine)
+        .SelectMany(n => n.Cases.GetValueOrDefault((GrammaticalCase.Genitive, GrammaticalNumber.Singular)) ?? [])
         .Where(f => Plain(f).EndsWith('а') || Plain(f).EndsWith('я'));
 
     return usual.Select(f => (Form: f, IsAlternative: false))
@@ -189,7 +197,9 @@ static string Plain(string text) =>
 static void SelfCheck()
 {
     static string Run(GrammaticalCase grammaticalCase, params Noun[] entries) =>
-        Accepted([.. entries], grammaticalCase) is { } forms
+        RunSlot((grammaticalCase, GrammaticalNumber.Singular), entries);
+    static string RunSlot((GrammaticalCase, GrammaticalNumber) slot, params Noun[] entries) =>
+        Accepted([.. entries], slot) is { } forms
             ? string.Join(",", forms.Select(f => f.IsAlternative ? $"({f.Form})" : f.Form))
             : "skip";
 
@@ -197,7 +207,7 @@ static void SelfCheck()
     const GrammaticalCase Locative = GrammaticalCase.Locative;
     const GrammaticalCase Genitive = GrammaticalCase.Genitive;
     static Noun Of(bool isInanimateMasculine, params (GrammaticalCase Case, string[] Forms)[] cases) =>
-        new(cases.ToDictionary(c => c.Case, c => c.Forms.ToList()), isInanimateMasculine);
+        new(cases.ToDictionary(c => (c.Case, GrammaticalNumber.Singular), c => c.Forms.ToList()), isInanimateMasculine);
 
     var actual = string.Join(" ",
         Run(Accusative, Of(true, (Accusative, ["лист"]), (Genitive, ["листа\u0301", "ли\u0301сту"]))),
@@ -208,11 +218,17 @@ static void SelfCheck()
         Run(Locative, Of(true, (Genitive, ["стола\u0301"]), (Locative, ["столі\u0301", "столу\u0301"]))),
         Run(Locative, Of(true, (Locative, ["ле\u0301ву"])), Of(false, (Locative, ["ле\u0301вові"]))),
         Run(Accusative, Of(false, (Accusative, ["дім"]), (Locative, ["до\u0301мі"])), Of(false, (Accusative, ["дім"]), (Locative, ["ді\u0301мі"]))),
-        Run(Genitive, Of(true, (Genitive, ["стола\u0301", "сто\u0301лу"]))));
-    if (actual != "лист,(листа\u0301) кота\u0301 skip замок столі\u0301,столу\u0301 skip дім стола\u0301,сто\u0301лу")
+        Run(Genitive, Of(true, (Genitive, ["стола\u0301", "сто\u0301лу"]))),
+        // The object alternative is singular only.
+        RunSlot((Accusative, GrammaticalNumber.Plural), new Noun(new()
+        {
+            [(Accusative, GrammaticalNumber.Plural)] = ["столи\u0301"],
+            [(Genitive, GrammaticalNumber.Singular)] = ["стола\u0301"],
+        }, true)));
+    if (actual != "лист,(листа\u0301) кота\u0301 skip замок столі\u0301,столу\u0301 skip дім стола\u0301,сто\u0301лу столи\u0301")
     {
         throw new InvalidOperationException($"Noun form self-check failed: {actual}");
     }
 }
 
-record Noun(Dictionary<GrammaticalCase, List<string>> Cases, bool IsInanimateMasculine);
+record Noun(Dictionary<(GrammaticalCase Case, GrammaticalNumber Number), List<string>> Cases, bool IsInanimateMasculine);
