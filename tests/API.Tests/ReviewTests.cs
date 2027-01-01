@@ -356,6 +356,34 @@ public class ReviewTests(ApiFactory factory)
         Assert.Contains("Тут немає нової книги.", factory.Speech.Sentences);
     }
 
+    [Fact]
+    public async Task Preposition_drill_asks_for_its_case_and_speaks_only_its_own_frames()
+    {
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PryvitDbContext>();
+            await db.NounForms.ExecuteDeleteAsync();
+            db.NounForms.Add(new()
+            {
+                Lemma = "книга", Case = GrammaticalCase.Genitive, Number = GrammaticalNumber.Singular, Form = "кни\u0301ги",
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var client = ClientForNewUser();
+        var noun = await AddAsync(client, "книга", "book");
+        await AddAsync(client, "читати", "read");
+
+        var card = Assert.Single((await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=preposition"))!);
+        Assert.Equal(["кни\u0301ги"], card.Forms!);
+        Assert.Contains((card.Frame!, GrammaticalCase.Genitive), PrepositionDrill.Frames);
+
+        var url = $"/words/{noun.Id}/drill-audio?direction=preposition&frame=";
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(url + "anything")).StatusCode);
+        (await client.GetAsync(url + Uri.EscapeDataString(card.Frame!))).EnsureSuccessStatusCode();
+        Assert.Contains($"{card.Frame} книги.", factory.Speech.Sentences);
+    }
+
     private static VerbForm Verb(
         string lemma, VerbTense tense, VerbSubject subject, string form, bool isAlternative = false) =>
         new() { Lemma = lemma, Tense = tense, Subject = subject, Form = form, IsAlternative = isAlternative };

@@ -52,6 +52,12 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
             due = due.Where(w => db.AdjectiveForms.Any(f => f.Lemma == w.Ukrainian && f.Case == adjectiveCase));
         }
 
+        if (query.Preposition)
+        {
+            due = due.Where(w => db.NounForms.Any(f => f.Lemma == w.Ukrainian && f.Number == GrammaticalNumber.Singular
+                && f.Case != GrammaticalCase.Vocative && !f.IsAlternative));
+        }
+
         if (query.Numeral)
         {
             due = due.Where(w => !NumeralDrill.LeftOut.Contains(w.Ukrainian)
@@ -362,6 +368,14 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
             .Where(f => lemmas.Contains(f.Lemma) && f.Tense == tense)
             .OrderBy(f => f.IsAlternative)
             .ThenBy(f => f.Form)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<NounForm>> GetSingularNounFormsAsync(
+        IReadOnlyCollection<string> lemmas, CancellationToken cancellationToken) =>
+        await db.NounForms
+            .AsNoTracking()
+            .Where(f => lemmas.Contains(f.Lemma) && f.Number == GrammaticalNumber.Singular && !f.IsAlternative)
+            .OrderBy(f => f.Form)
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<AdjectiveForm>> GetAdjectiveFormsAsync(

@@ -63,11 +63,14 @@ public class WordsController(
         string? Noun = null,
         [property: JsonConverter(typeof(JsonStringEnumConverter))] AdjectiveGender? Gender = null);
 
-    // Subject is needed in a verb drill only, Gender in an adjective drill only: the card says which was asked.
+    // Subject is needed in a verb drill only, Gender in an adjective drill only, Frame in the preposition drill only:
+    // the card says which was asked.
     public record DrillAudioRequest(
         [Required, EnumDataType(typeof(ReviewDirection))] ReviewDirection? Direction,
         [EnumDataType(typeof(VerbSubject))] VerbSubject? Subject,
-        [EnumDataType(typeof(AdjectiveGender))] AdjectiveGender? Gender = null);
+        [EnumDataType(typeof(AdjectiveGender))] AdjectiveGender? Gender = null,
+        // Must be one of the drill's own, so no other text gets spoken.
+        string? Frame = null);
 
     [HttpGet]
     public async Task<IEnumerable<WordResponse>> List(CancellationToken cancellationToken) =>
@@ -131,6 +134,23 @@ public class WordsController(
                     Frame = AdjectiveDrill.Frame(adjectiveCase),
                     Noun = AdjectiveDrill.Noun(adjectiveCase, gender),
                     Gender = gender,
+                };
+            }));
+        }
+
+        if (query.Preposition)
+        {
+            var singulars = (await words.GetSingularNounFormsAsync(
+                    due.Select(w => w.Ukrainian).ToList(), cancellationToken))
+                .ToLookup(f => f.Lemma, StringComparer.OrdinalIgnoreCase);
+            return Ok(responses.Where(r => Drillable(singulars, r)).Select(r =>
+            {
+                var askable = PrepositionDrill.Frames.Where(p => singulars[r.Ukrainian].Any(f => f.Case == p.Case)).ToList();
+                var (frame, asked) = askable[Random.Shared.Next(askable.Count)];
+                return r with
+                {
+                    Forms = singulars[r.Ukrainian].Where(f => f.Case == asked).Select(f => f.Form).ToArray(),
+                    Frame = frame,
                 };
             }));
         }
@@ -433,7 +453,11 @@ public class WordsController(
         var tense = VerbDrill.Tense(direction);
         var partner = direction == ReviewDirection.VerbAspect;
         var adjectiveCase = request.Gender is null ? null : AdjectiveDrill.Case(direction);
-        if (grammaticalCase is null && adjectiveCase is null && !partner && (tense is null || request.Subject is null))
+        GrammaticalCase? governed = direction == ReviewDirection.Preposition
+            ? PrepositionDrill.Frames.Where(p => p.Frame == request.Frame).Select(p => (GrammaticalCase?)p.Case).FirstOrDefault()
+            : null;
+        if (grammaticalCase is null && adjectiveCase is null && governed is null && !partner
+            && (tense is null || request.Subject is null))
         {
             return BadRequest();
         }
@@ -457,6 +481,12 @@ public class WordsController(
             noun = AdjectiveDrill.Noun(agreed, request.Gender!.Value);
             form = (await words.GetAdjectiveFormsAsync([word.Ukrainian], agreed, cancellationToken))
                 .FirstOrDefault(f => f.Gender == request.Gender)?.Form;
+        }
+        else if (governed is { } governedCase)
+        {
+            frame = request.Frame;
+            form = (await words.GetNounFormsAsync(
+                [word.Ukrainian], governedCase, GrammaticalNumber.Singular, cancellationToken)).FirstOrDefault()?.Form;
         }
         else if (grammaticalCase is { } askedCase)
         {
