@@ -58,12 +58,16 @@ public class WordsController(
         // Only in a verb drill: who the form asked for agrees with.
         [property: JsonConverter(typeof(JsonStringEnumConverter))] VerbSubject? Subject = null,
         // Only in the aspect drill: the word's own aspect, "perfective" or "imperfective".
-        string? Aspect = null);
+        string? Aspect = null,
+        // Only in an adjective drill: the word after the gap, and the gender it was chosen for.
+        string? Noun = null,
+        [property: JsonConverter(typeof(JsonStringEnumConverter))] AdjectiveGender? Gender = null);
 
-    // Subject is needed in a verb drill only: the card says which was asked.
+    // Subject is needed in a verb drill only, Gender in an adjective drill only: the card says which was asked.
     public record DrillAudioRequest(
         [Required, EnumDataType(typeof(ReviewDirection))] ReviewDirection? Direction,
-        [EnumDataType(typeof(VerbSubject))] VerbSubject? Subject);
+        [EnumDataType(typeof(VerbSubject))] VerbSubject? Subject,
+        [EnumDataType(typeof(AdjectiveGender))] AdjectiveGender? Gender = null);
 
     [HttpGet]
     public async Task<IEnumerable<WordResponse>> List(CancellationToken cancellationToken) =>
@@ -109,6 +113,25 @@ public class WordsController(
             {
                 Forms = partners[r.Ukrainian].Select(p => p.Partner).ToArray(),
                 Aspect = partners[r.Ukrainian].First().IsPerfective ? "imperfective" : "perfective",
+            }));
+        }
+
+        if (query.AdjectiveCase is { } adjectiveCase)
+        {
+            var adjectives = (await words.GetAdjectiveFormsAsync(
+                    due.Select(w => w.Ukrainian).ToList(), adjectiveCase, cancellationToken))
+                .ToLookup(f => f.Lemma, StringComparer.OrdinalIgnoreCase);
+            return Ok(responses.Where(r => Drillable(adjectives, r)).Select(r =>
+            {
+                var genders = adjectives[r.Ukrainian].Select(f => f.Gender).Distinct().ToList();
+                var gender = genders[Random.Shared.Next(genders.Count)];
+                return r with
+                {
+                    Forms = adjectives[r.Ukrainian].Where(f => f.Gender == gender).Select(f => f.Form).ToArray(),
+                    Frame = AdjectiveDrill.Frame(adjectiveCase),
+                    Noun = AdjectiveDrill.Noun(adjectiveCase, gender),
+                    Gender = gender,
+                };
             }));
         }
 
@@ -409,7 +432,8 @@ public class WordsController(
         var grammaticalCase = CaseDrill.Case(direction);
         var tense = VerbDrill.Tense(direction);
         var partner = direction == ReviewDirection.VerbAspect;
-        if (grammaticalCase is null && !partner && (tense is null || request.Subject is null))
+        var adjectiveCase = request.Gender is null ? null : AdjectiveDrill.Case(direction);
+        if (grammaticalCase is null && adjectiveCase is null && !partner && (tense is null || request.Subject is null))
         {
             return BadRequest();
         }
@@ -421,10 +445,18 @@ public class WordsController(
         }
 
         string? frame = null;
+        string? noun = null;
         string? form;
         if (partner)
         {
             form = (await words.GetVerbPartnersAsync([word.Ukrainian], cancellationToken)).FirstOrDefault()?.Partner;
+        }
+        else if (adjectiveCase is { } agreed)
+        {
+            frame = AdjectiveDrill.Frame(agreed);
+            noun = AdjectiveDrill.Noun(agreed, request.Gender!.Value);
+            form = (await words.GetAdjectiveFormsAsync([word.Ukrainian], agreed, cancellationToken))
+                .FirstOrDefault(f => f.Gender == request.Gender)?.Form;
         }
         else if (grammaticalCase is { } askedCase)
         {
@@ -446,7 +478,7 @@ public class WordsController(
 
         // Without the stress mark: how the voice reads it is unchecked.
         var plain = form.Replace("\u0301", "");
-        var sentence = partner ? plain : $"{frame} {plain}.";
+        var sentence = partner ? plain : noun is null ? $"{frame} {plain}." : $"{frame} {plain} {noun}.";
         // Named by the text, so words and users share a recording and a changed frame never plays an old one.
         var blobName = $"drill/{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sentence)))}.mp3";
         if (await audio.OpenAsync(blobName, cancellationToken) is { } stored)

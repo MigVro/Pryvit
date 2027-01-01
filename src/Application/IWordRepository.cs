@@ -18,6 +18,8 @@ public record DueWordsQuery(Guid OwnerId, DateTime Now, int Limit, int? GroupId,
 
     /// <summary>The drill that asks for the noun after a number.</summary>
     public bool Numeral => Direction == ReviewDirection.Numeral;
+
+    public GrammaticalCase? AdjectiveCase => AdjectiveDrill.Case(Direction);
 }
 
 public interface IWordRepository
@@ -28,7 +30,8 @@ public interface IWordRepository
     /// The owner's translated words that are due in this direction, longest waiting first.
     /// For a case drill only the words that are nouns with a form in that case, for a verb drill only verbs with
     /// a form in that tense, for the aspect drill only verbs with a partner,
-    /// for the numeral drill only nouns with both plural forms it asks for.
+    /// for the numeral drill only nouns with both plural forms it asks for,
+    /// for an adjective drill only adjectives with a form in that case.
     /// </summary>
     Task<IReadOnlyList<Word>> ListDueAsync(DueWordsQuery query, CancellationToken cancellationToken);
 
@@ -106,6 +109,9 @@ public interface IWordRepository
     /// <summary>The accepted forms of these verbs in a tense, for every subject, the ones to show first.</summary>
     Task<IReadOnlyList<VerbForm>> GetVerbFormsAsync(
         IReadOnlyCollection<string> lemmas, VerbTense tense, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<AdjectiveForm>> GetAdjectiveFormsAsync(
+        IReadOnlyCollection<string> lemmas, GrammaticalCase grammaticalCase, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<VerbPartner>> GetVerbPartnersAsync(
         IReadOnlyCollection<string> lemmas, CancellationToken cancellationToken);

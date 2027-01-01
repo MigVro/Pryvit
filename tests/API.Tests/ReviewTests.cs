@@ -328,6 +328,34 @@ public class ReviewTests(ApiFactory factory)
         Assert.Equal([expected], card.Forms!);
     }
 
+    [Fact]
+    public async Task Adjective_drill_agrees_with_the_noun_and_speaks_the_sentence()
+    {
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PryvitDbContext>();
+            await db.AdjectiveForms.ExecuteDeleteAsync();
+            db.AdjectiveForms.Add(new()
+            {
+                Lemma = "новий", Case = GrammaticalCase.Genitive, Gender = AdjectiveGender.Feminine, Form = "ново\u0301ї",
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var client = ClientForNewUser();
+        var adjective = await AddAsync(client, "новий", "new");
+        await AddAsync(client, "стіл", "table");
+
+        var card = Assert.Single((await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=adjectiveGenitive"))!);
+        Assert.Equal(["ново\u0301ї"], card.Forms!);
+        Assert.Equal(("Тут немає", "книги", AdjectiveGender.Feminine), (card.Frame, card.Noun, card.Gender));
+
+        var url = $"/words/{adjective.Id}/drill-audio?direction=adjectiveGenitive";
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(url)).StatusCode);
+        (await client.GetAsync($"{url}&gender=Feminine")).EnsureSuccessStatusCode();
+        Assert.Contains("Тут немає нової книги.", factory.Speech.Sentences);
+    }
+
     private static VerbForm Verb(
         string lemma, VerbTense tense, VerbSubject subject, string form, bool isAlternative = false) =>
         new() { Lemma = lemma, Tense = tense, Subject = subject, Form = form, IsAlternative = isAlternative };

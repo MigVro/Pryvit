@@ -1,7 +1,7 @@
 namespace Domain;
 
 // Stored as these numbers, and the AddWordReviews backfill writes them.
-public enum ReviewDirection { Forward = 0, Reverse = 1, Listening = 2, Fill = 3, Accusative = 4, Locative = 5, Genitive = 6, Dative = 7, Instrumental = 8, Vocative = 9, PluralNominative = 10, PluralGenitive = 11, PluralDative = 12, PluralAccusative = 13, PluralInstrumental = 14, PluralLocative = 15, PluralVocative = 16, VerbPresent = 17, VerbPast = 18, VerbFuture = 19, VerbAspect = 20, Numeral = 21 }
+public enum ReviewDirection { Forward = 0, Reverse = 1, Listening = 2, Fill = 3, Accusative = 4, Locative = 5, Genitive = 6, Dative = 7, Instrumental = 8, Vocative = 9, PluralNominative = 10, PluralGenitive = 11, PluralDative = 12, PluralAccusative = 13, PluralInstrumental = 14, PluralLocative = 15, PluralVocative = 16, VerbPresent = 17, VerbPast = 18, VerbFuture = 19, VerbAspect = 20, Numeral = 21, AdjectiveNominative = 22, AdjectiveGenitive = 23, AdjectiveDative = 24, AdjectiveAccusative = 25, AdjectiveInstrumental = 26, AdjectiveLocative = 27 }
 
 /// <summary>A word's progress in one direction. A word without one hasn't been reviewed that way and is due.</summary>
 public class WordReview
