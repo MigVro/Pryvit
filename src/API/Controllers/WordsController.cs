@@ -88,7 +88,7 @@ public class WordsController(
         {
             var verbs = (await words.GetVerbFormsAsync(due.Select(w => w.Ukrainian).ToList(), tense, cancellationToken))
                 .ToLookup(f => f.Lemma, StringComparer.OrdinalIgnoreCase);
-            return Ok(responses.Select(r =>
+            return Ok(responses.Where(r => Drillable(verbs, r)).Select(r =>
             {
                 var subjects = verbs[r.Ukrainian].Select(f => f.Subject).Distinct().ToList();
                 var subject = subjects[Random.Shared.Next(subjects.Count)];
@@ -105,7 +105,7 @@ public class WordsController(
         {
             var partners = (await words.GetVerbPartnersAsync(due.Select(w => w.Ukrainian).ToList(), cancellationToken))
                 .ToLookup(p => p.Lemma, StringComparer.OrdinalIgnoreCase);
-            return Ok(responses.Select(r => r with
+            return Ok(responses.Where(r => Drillable(partners, r)).Select(r => r with
             {
                 Forms = partners[r.Ukrainian].Select(p => p.Partner).ToArray(),
                 Aspect = partners[r.Ukrainian].First().IsPerfective ? "imperfective" : "perfective",
@@ -439,7 +439,8 @@ public class WordsController(
                 ? await speech.SynthesizeWordAsync(sentence, cancellationToken)
                 : await speech.SynthesizeSentenceAsync(sentence, cancellationToken);
         }
-        catch (HttpRequestException e)
+        // Also a token failure or HttpClient's timeout; only the caller giving up is not an error.
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogError(e, "Speaking the drill sentence of word {WordId} failed", id);
             return Problem("The sentence couldn't be spoken; try again in a minute.",
@@ -448,6 +449,18 @@ public class WordsController(
 
         await audio.SaveAsync(blobName, spoken, cancellationToken);
         return File(spoken, "audio/mpeg");
+    }
+
+    // SQL's collation may match a lemma that the ordinal lookup doesn't; such a word is left out of the drill.
+    private bool Drillable<T>(ILookup<string, T> forms, WordResponse word)
+    {
+        if (forms.Contains(word.Ukrainian))
+        {
+            return true;
+        }
+
+        logger.LogWarning("Word {WordId} is due but has no drill forms", word.Id);
+        return false;
     }
 
     // Streamed through the API so the storage account stays private and the owner check applies.

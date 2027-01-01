@@ -210,6 +210,11 @@ public class ReviewTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound,
             (await client.GetAsync($"/words/{noun.Id}/drill-audio?direction=dative")).StatusCode);
 
+        // HttpClient's timeout arrives as a cancellation the caller never asked for.
+        factory.Speech.Failure = new TaskCanceledException();
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync(url)).StatusCode);
+        factory.Speech.Failure = null;
+
         var first = await client.GetByteArrayAsync(url);
         var second = await client.GetByteArrayAsync(url);
 
