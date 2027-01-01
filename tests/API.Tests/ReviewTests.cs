@@ -146,6 +146,51 @@ public class ReviewTests(ApiFactory factory)
         }
     }
 
+    [Fact]
+    public async Task Plural_drills_have_their_own_forms_and_boxes()
+    {
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PryvitDbContext>();
+            await db.NounForms.ExecuteDeleteAsync();
+            db.NounForms.AddRange(
+                Accusative("стіл", "стіл", isAlternative: false),
+                Plural("стіл", GrammaticalCase.Nominative, "столи\u0301"),
+                Plural("стіл", GrammaticalCase.Genitive, "столі\u0301в"),
+                Plural("стіл", GrammaticalCase.Dative, "стола\u0301м"),
+                Plural("стіл", GrammaticalCase.Accusative, "столи\u0301"),
+                Plural("стіл", GrammaticalCase.Instrumental, "стола\u0301ми"),
+                Plural("стіл", GrammaticalCase.Locative, "стола\u0301х"),
+                Plural("стіл", GrammaticalCase.Vocative, "столи\u0301"),
+                // A noun with no plural rows.
+                Accusative("молоко", "молоко", isAlternative: false));
+            await db.SaveChangesAsync();
+        }
+
+        var client = ClientForNewUser();
+        var noun = await AddAsync(client, "стіл", "table");
+        await AddAsync(client, "молоко", "milk");
+
+        foreach (var (direction, form) in new[]
+            {
+                ("pluralNominative", "столи\u0301"), ("pluralGenitive", "столі\u0301в"), ("pluralDative", "стола\u0301м"),
+                ("pluralAccusative", "столи\u0301"), ("pluralInstrumental", "стола\u0301ми"),
+                ("pluralLocative", "стола\u0301х"), ("pluralVocative", "столи\u0301"),
+            })
+        {
+            var cards = await client.GetFromJsonAsync<List<WordResponse>>($"/words/due?direction={direction}");
+            Assert.Equal([form], Assert.Single(cards!).Forms!);
+        }
+
+        (await client.PostAsJsonAsync($"/words/{noun.Id}/review", new { knewIt = true, direction = "pluralAccusative" }))
+            .EnsureSuccessStatusCode();
+        Assert.Empty((await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=pluralAccusative"))!);
+        Assert.Equal(2, (await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=accusative"))!.Count);
+    }
+
+    private static NounForm Plural(string lemma, GrammaticalCase grammaticalCase, string form) =>
+        new() { Lemma = lemma, Case = grammaticalCase, Number = GrammaticalNumber.Plural, Form = form };
+
     private static NounForm Accusative(string lemma, string form, bool isAlternative) =>
         new() { Lemma = lemma, Case = GrammaticalCase.Accusative, Form = form, IsAlternative = isAlternative };
 

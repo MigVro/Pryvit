@@ -77,7 +77,7 @@ public class WordsController(
         }
 
         var forms = (await words.GetNounFormsAsync(
-                due.Select(w => w.Ukrainian).ToList(), grammaticalCase, cancellationToken))
+                due.Select(w => w.Ukrainian).ToList(), grammaticalCase, query.Number, cancellationToken))
             // Ignoring case, as the database matched them.
             .ToLookup(f => f.Lemma, f => f.Form, StringComparer.OrdinalIgnoreCase);
         return Ok(responses.Select(r => r with { Forms = forms[r.Ukrainian].ToArray() }));

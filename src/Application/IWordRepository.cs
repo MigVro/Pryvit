@@ -10,14 +10,19 @@ public record DueWordsQuery(Guid OwnerId, DateTime Now, int Limit, int? GroupId,
     /// <summary>The case a case drill asks for; null in the word directions.</summary>
     public GrammaticalCase? Case => Direction switch
     {
-        ReviewDirection.Accusative => GrammaticalCase.Accusative,
-        ReviewDirection.Locative => GrammaticalCase.Locative,
-        ReviewDirection.Genitive => GrammaticalCase.Genitive,
-        ReviewDirection.Dative => GrammaticalCase.Dative,
-        ReviewDirection.Instrumental => GrammaticalCase.Instrumental,
-        ReviewDirection.Vocative => GrammaticalCase.Vocative,
+        ReviewDirection.Accusative or ReviewDirection.PluralAccusative => GrammaticalCase.Accusative,
+        ReviewDirection.Locative or ReviewDirection.PluralLocative => GrammaticalCase.Locative,
+        ReviewDirection.Genitive or ReviewDirection.PluralGenitive => GrammaticalCase.Genitive,
+        ReviewDirection.Dative or ReviewDirection.PluralDative => GrammaticalCase.Dative,
+        ReviewDirection.Instrumental or ReviewDirection.PluralInstrumental => GrammaticalCase.Instrumental,
+        ReviewDirection.Vocative or ReviewDirection.PluralVocative => GrammaticalCase.Vocative,
+        ReviewDirection.PluralNominative => GrammaticalCase.Nominative,
         _ => null,
     };
+
+    /// <summary>The number a case drill asks for.</summary>
+    public GrammaticalNumber Number =>
+        Direction >= ReviewDirection.PluralNominative ? GrammaticalNumber.Plural : GrammaticalNumber.Singular;
 }
 
 public interface IWordRepository
@@ -98,7 +103,8 @@ public interface IWordRepository
 
     /// <returns>The singular forms of these nouns in this case, without the alternative ones.</returns>
     Task<IReadOnlyList<NounForm>> GetNounFormsAsync(
-        IReadOnlyCollection<string> lemmas, GrammaticalCase grammaticalCase, CancellationToken cancellationToken);
+        IReadOnlyCollection<string> lemmas, GrammaticalCase grammaticalCase, GrammaticalNumber number,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Sets the translation only if the word still has none, so a translation the user entered meanwhile wins,

@@ -34,7 +34,7 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
         if (query.Case is { } grammaticalCase)
         {
             due = due.Where(w => db.NounForms.Any(f => f.Lemma == w.Ukrainian
-                && f.Case == grammaticalCase && f.Number == GrammaticalNumber.Singular));
+                && f.Case == grammaticalCase && f.Number == query.Number));
         }
 
         return await due
@@ -320,11 +320,12 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
             .ToDictionaryAsync(f => f.Plain, f => f.Stressed, cancellationToken);
 
     public async Task<IReadOnlyList<NounForm>> GetNounFormsAsync(
-        IReadOnlyCollection<string> lemmas, GrammaticalCase grammaticalCase, CancellationToken cancellationToken) =>
+        IReadOnlyCollection<string> lemmas, GrammaticalCase grammaticalCase, GrammaticalNumber number,
+        CancellationToken cancellationToken) =>
         await db.NounForms
             .AsNoTracking()
             // Alternatives (написати листа) are a verb's object only, and every drill sentence has a preposition.
-            .Where(f => lemmas.Contains(f.Lemma) && f.Case == grammaticalCase && f.Number == GrammaticalNumber.Singular
+            .Where(f => lemmas.Contains(f.Lemma) && f.Case == grammaticalCase && f.Number == number
                 && !f.IsAlternative)
             .OrderBy(f => f.Form)
             .ToListAsync(cancellationToken);
