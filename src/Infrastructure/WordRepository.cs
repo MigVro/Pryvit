@@ -37,6 +37,11 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
                 && f.Case == grammaticalCase && f.Number == query.Number));
         }
 
+        if (query.Tense is { } tense)
+        {
+            due = due.Where(w => db.VerbForms.Any(f => f.Lemma == w.Ukrainian && f.Tense == tense));
+        }
+
         return await due
             // A new word has waited since it was added, so new words don't crowd out overdue ones.
             .OrderBy(w => w.Reviews.Where(r => r.Direction == query.Direction).Select(r => r.DueAt).FirstOrDefault()
@@ -328,6 +333,15 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
             .Where(f => lemmas.Contains(f.Lemma) && f.Case == grammaticalCase && f.Number == number
                 && !f.IsAlternative)
             .OrderBy(f => f.Form)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<VerbForm>> GetVerbFormsAsync(
+        IReadOnlyCollection<string> lemmas, VerbTense tense, CancellationToken cancellationToken) =>
+        await db.VerbForms
+            .AsNoTracking()
+            .Where(f => lemmas.Contains(f.Lemma) && f.Tense == tense)
+            .OrderBy(f => f.IsAlternative)
+            .ThenBy(f => f.Form)
             .ToListAsync(cancellationToken);
 
     public async Task<bool> SetGroupsAsync(Word word, IReadOnlyList<string> names, CancellationToken cancellationToken)

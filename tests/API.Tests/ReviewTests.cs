@@ -214,8 +214,50 @@ public class ReviewTests(ApiFactory factory)
         var second = await client.GetByteArrayAsync(url);
 
         Assert.Equal(first, second);
-        Assert.Equal([$"{card.Frame} друга."], factory.Speech.Sentences);
+        Assert.Single(factory.Speech.Sentences, s => s == $"{card.Frame} друга.");
     }
+
+    [Fact]
+    public async Task Verb_drills_ask_one_subject_and_speak_it()
+    {
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PryvitDbContext>();
+            await db.VerbForms.ExecuteDeleteAsync();
+            db.VerbForms.AddRange(
+                Verb("читати", VerbTense.Past, VerbSubject.He, "чита\u0301в"),
+                Verb("читати", VerbTense.Past, VerbSubject.She, "чита\u0301ла"),
+                Verb("читати", VerbTense.Future, VerbSubject.I, "чита\u0301тиму"),
+                Verb("читати", VerbTense.Future, VerbSubject.I, "буду читати", isAlternative: true),
+                // A perfective verb has no present.
+                Verb("прочитати", VerbTense.Future, VerbSubject.I, "прочита\u0301ю"));
+            await db.SaveChangesAsync();
+        }
+
+        var client = ClientForNewUser();
+        var verb = await AddAsync(client, "читати", "read");
+        await AddAsync(client, "стіл", "table");
+
+        Assert.Empty((await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=verbPresent"))!);
+
+        var future = Assert.Single((await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=verbFuture"))!);
+        Assert.Equal("Я", future.Frame);
+        Assert.Equal(["чита\u0301тиму", "буду читати"], future.Forms!);
+
+        var past = Assert.Single((await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=verbPast"))!);
+        var (pronoun, form) = past.Subject == VerbSubject.He ? ("Він", "чита\u0301в") : ("Вона", "чита\u0301ла");
+        Assert.Equal(pronoun, past.Frame);
+        Assert.Equal([form], past.Forms!);
+
+        var url = $"/words/{verb.Id}/drill-audio?direction=verbPast";
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(url)).StatusCode);
+        (await client.GetAsync($"{url}&subject=She")).EnsureSuccessStatusCode();
+        Assert.Contains("Вона читала.", factory.Speech.Sentences);
+    }
+
+    private static VerbForm Verb(
+        string lemma, VerbTense tense, VerbSubject subject, string form, bool isAlternative = false) =>
+        new() { Lemma = lemma, Tense = tense, Subject = subject, Form = form, IsAlternative = isAlternative };
 
     private static NounForm Plural(string lemma, GrammaticalCase grammaticalCase, string form) =>
         new() { Lemma = lemma, Case = grammaticalCase, Number = GrammaticalNumber.Plural, Form = form };

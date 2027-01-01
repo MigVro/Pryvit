@@ -53,8 +53,15 @@ public class WordsController(
         string? SentenceForm, string? Stressed,
         // Only in a case drill: the accepted answers, the one to show first.
         string[]? Forms = null,
-        // Only in a case drill: the words before the gap.
-        string? Frame = null);
+        // Only in a case or verb drill: the words before the gap.
+        string? Frame = null,
+        // Only in a verb drill: who the form asked for agrees with.
+        [property: JsonConverter(typeof(JsonStringEnumConverter))] VerbSubject? Subject = null);
+
+    // Subject is needed in a verb drill only: the card says which was asked.
+    public record DrillAudioRequest(
+        [Required, EnumDataType(typeof(ReviewDirection))] ReviewDirection? Direction,
+        [EnumDataType(typeof(VerbSubject))] VerbSubject? Subject);
 
     [HttpGet]
     public async Task<IEnumerable<WordResponse>> List(CancellationToken cancellationToken) =>
@@ -75,6 +82,23 @@ public class WordsController(
         var query = new DueWordsQuery(OwnerId, clock.GetUtcNow().UtcDateTime, ReviewSessionSize, groupId, direction!.Value);
         var due = await words.ListDueAsync(query, cancellationToken);
         var responses = await ToResponsesAsync(due, cancellationToken);
+        if (query.Tense is { } tense)
+        {
+            var verbs = (await words.GetVerbFormsAsync(due.Select(w => w.Ukrainian).ToList(), tense, cancellationToken))
+                .ToLookup(f => f.Lemma, StringComparer.OrdinalIgnoreCase);
+            return Ok(responses.Select(r =>
+            {
+                var subjects = verbs[r.Ukrainian].Select(f => f.Subject).Distinct().ToList();
+                var subject = subjects[Random.Shared.Next(subjects.Count)];
+                return r with
+                {
+                    Forms = verbs[r.Ukrainian].Where(f => f.Subject == subject).Select(f => f.Form).ToArray(),
+                    Frame = VerbDrill.Pronoun(subject),
+                    Subject = subject,
+                };
+            }));
+        }
+
         if (query.Case is not { } grammaticalCase)
         {
             return Ok(responses);
@@ -342,10 +366,13 @@ public class WordsController(
     // The sentence is built here, not sent by the client, so nobody can have any text spoken on our quota.
     [HttpGet("{id:int}/drill-audio")]
     public async Task<IActionResult> DrillAudio(
-        int id, [Required, EnumDataType(typeof(ReviewDirection))] ReviewDirection? direction,
-        [FromServices] ISpeech speech, CancellationToken cancellationToken)
+        int id, [FromQuery] DrillAudioRequest request, [FromServices] ISpeech speech,
+        CancellationToken cancellationToken)
     {
-        if (CaseDrill.Case(direction!.Value) is not { } grammaticalCase)
+        var direction = request.Direction!.Value;
+        var grammaticalCase = CaseDrill.Case(direction);
+        var tense = VerbDrill.Tense(direction);
+        if (grammaticalCase is null && (tense is null || request.Subject is null))
         {
             return BadRequest();
         }
@@ -356,15 +383,28 @@ public class WordsController(
             return NotFound();
         }
 
-        var forms = await words.GetNounFormsAsync(
-            [word.Ukrainian], grammaticalCase, CaseDrill.Number(direction.Value), cancellationToken);
-        if (forms.Count == 0)
+        string? frame;
+        string? form;
+        if (grammaticalCase is { } askedCase)
+        {
+            frame = CaseDrill.Frame(askedCase, id);
+            form = (await words.GetNounFormsAsync(
+                [word.Ukrainian], askedCase, CaseDrill.Number(direction), cancellationToken)).FirstOrDefault()?.Form;
+        }
+        else
+        {
+            frame = VerbDrill.Pronoun(request.Subject!.Value);
+            form = (await words.GetVerbFormsAsync([word.Ukrainian], tense!.Value, cancellationToken))
+                .FirstOrDefault(f => f.Subject == request.Subject)?.Form;
+        }
+
+        if (form is null)
         {
             return NotFound();
         }
 
         // Without the stress mark: how the voice reads it is unchecked.
-        var sentence = $"{CaseDrill.Frame(grammaticalCase, id)} {forms[0].Form.Replace("\u0301", "")}.";
+        var sentence = $"{frame} {form.Replace("\u0301", "")}.";
         // Named by the text, so words and users share a recording and a changed frame never plays an old one.
         var blobName = $"drill/{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sentence)))}.mp3";
         if (await audio.OpenAsync(blobName, cancellationToken) is { } stored)

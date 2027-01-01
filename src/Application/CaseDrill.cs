@@ -31,7 +31,9 @@ public static class CaseDrill
 
     /// <summary>The number a case drill asks for.</summary>
     public static GrammaticalNumber Number(ReviewDirection direction) =>
-        direction >= ReviewDirection.PluralNominative ? GrammaticalNumber.Plural : GrammaticalNumber.Singular;
+        direction is >= ReviewDirection.PluralNominative and <= ReviewDirection.PluralVocative
+            ? GrammaticalNumber.Plural
+            : GrammaticalNumber.Singular;
 
     /// <summary>The words before the gap. A word keeps its frame, so the sentence spoken is the one shown.</summary>
     public static string Frame(GrammaticalCase grammaticalCase, int wordId) =>

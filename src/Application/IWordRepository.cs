@@ -10,6 +10,8 @@ public record DueWordsQuery(Guid OwnerId, DateTime Now, int Limit, int? GroupId,
     public GrammaticalCase? Case => CaseDrill.Case(Direction);
 
     public GrammaticalNumber Number => CaseDrill.Number(Direction);
+
+    public VerbTense? Tense => VerbDrill.Tense(Direction);
 }
 
 public interface IWordRepository
@@ -18,7 +20,8 @@ public interface IWordRepository
 
     /// <summary>
     /// The owner's translated words that are due in this direction, longest waiting first.
-    /// For a case drill only the words that are nouns with a form in that case.
+    /// For a case drill only the words that are nouns with a form in that case, for a verb drill only verbs with
+    /// a form in that tense.
     /// </summary>
     Task<IReadOnlyList<Word>> ListDueAsync(DueWordsQuery query, CancellationToken cancellationToken);
 
@@ -92,6 +95,10 @@ public interface IWordRepository
     Task<IReadOnlyList<NounForm>> GetNounFormsAsync(
         IReadOnlyCollection<string> lemmas, GrammaticalCase grammaticalCase, GrammaticalNumber number,
         CancellationToken cancellationToken);
+
+    /// <summary>The accepted forms of these verbs in a tense, for every subject, the ones to show first.</summary>
+    Task<IReadOnlyList<VerbForm>> GetVerbFormsAsync(
+        IReadOnlyCollection<string> lemmas, VerbTense tense, CancellationToken cancellationToken);
 
     /// <summary>
     /// Sets the translation only if the word still has none, so a translation the user entered meanwhile wins,
