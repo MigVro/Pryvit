@@ -62,6 +62,8 @@ On the Read tab you paste a Ukrainian text and tap the words you don't know; eac
 
 The Grammar tab teaches six noun cases (accusative, genitive, dative, instrumental, locative and vocative), singular and plural: a short lesson, then a drill that has you type the right form of a noun from your own list into a fixed sentence and hear that sentence. The nominative is drilled in the plural only.
 
+The Verbs tab does the same for the present, past and future: you get a pronoun and an infinitive from your list, type the form and hear it.
+
 You can import and export words as CSV (`ukrainian,translation,groups`, with `;` between groups). The worker adds imported words a few at a time, to stay within the free tiers.
 
 Reviews use Leitner spaced repetition: a known word comes back after 1, 2, 4, 8, 16 and then 32 days. You can review in four ways, and each word keeps its own progress in each:
@@ -90,7 +92,7 @@ Known limit: if queueing a new word fails, the word is saved but gets no transla
 
 ## Data
 
-Stress marks and noun forms come from [Wiktionary](https://en.wiktionary.org) through the [kaikki.org](https://kaikki.org) extract, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The scripts in [`scripts`](scripts) build and load them, so a fresh local database has none.
+Stress marks, noun forms and verb forms come from [Wiktionary](https://en.wiktionary.org) through the [kaikki.org](https://kaikki.org) extract, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The scripts in [`scripts`](scripts) build and load them, so a fresh local database has none.
 
 ## Run locally
 

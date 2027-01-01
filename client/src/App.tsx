@@ -24,6 +24,7 @@ import { BrowserAuthError, InteractionRequiredAuthError } from '@azure/msal-brow
 import { AuthenticatedTemplate, UnauthenticatedTemplate, useMsal } from '@azure/msal-react'
 import Grammar from './Grammar.tsx'
 import ImportExport from './ImportExport.tsx'
+import Verbs from './Verbs.tsx'
 import Read from './Read.tsx'
 import Review, { type Props } from './Review.tsx'
 
@@ -45,8 +46,10 @@ export type Word = {
   groups: string[]
   // Only in a case drill: the accepted answers, the one to show first.
   forms?: string[] | null
-  // Only in a case drill: the words before the gap.
+  // Only in a case or verb drill: the words before the gap.
   frame?: string | null
+  // Only in a verb drill: who the form asked for agrees with.
+  subject?: string | null
 }
 
 // The worker marks a word processed when it has done all it can, including what it skipped.
@@ -501,6 +504,7 @@ export default function App() {
               <Tabs.Tab value="words">Words</Tabs.Tab>
               <Tabs.Tab value="read">Read</Tabs.Tab>
               <Tabs.Tab value="grammar">Grammar</Tabs.Tab>
+              <Tabs.Tab value="verbs">Verbs</Tabs.Tab>
               <Tabs.Tab value="actions">Actions</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="words">
@@ -764,6 +768,16 @@ export default function App() {
                 onAddWords={() => setTab('words')}
               />
             </Tabs.Panel>
+            <Tabs.Panel value="verbs">
+              <Verbs
+                callApi={callApi}
+                playAudio={playAudio}
+                run={run}
+                hasWords={words && words.length > 0}
+                groups={allGroups}
+                onAddWords={() => setTab('words')}
+              />
+            </Tabs.Panel>
             <Tabs.Panel value="review">
               <Review
                 words={words}
@@ -777,7 +791,7 @@ export default function App() {
             </Tabs.Panel>
           </Tabs>
           <Text size="xs" c="dimmed" ta="center">
-            Stress marks and noun forms from{' '}
+            Stress marks, noun forms and verb forms from{' '}
             <Anchor inherit href="https://en.wiktionary.org" target="_blank" rel="noreferrer">
               Wiktionary
             </Anchor>{' '}

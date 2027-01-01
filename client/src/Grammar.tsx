@@ -233,7 +233,7 @@ const pluralLessons = {
 const caseKey = 'grammarCase'
 const numberKey = 'grammarNumber'
 
-export default function Grammar(props: Omit<Props, 'grammar' | 'plural'>) {
+export default function Grammar(props: Omit<Props, 'grammar' | 'plural' | 'tense'>) {
   const [plural, setPlural] = useState(() => localStorage.getItem(numberKey) === 'plural')
   const [chosen, setGrammar] = useState<keyof typeof lessons>(() => {
     const stored = localStorage.getItem(caseKey)

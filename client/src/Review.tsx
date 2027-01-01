@@ -17,11 +17,15 @@ export type Props = {
   grammar?: 'nominative' | 'accusative' | 'locative' | 'genitive' | 'dative' | 'instrumental' | 'vocative'
   // Drills that case in the plural.
   plural?: boolean
+  // Drills this tense of the verbs instead.
+  tense?: 'present' | 'past' | 'future'
 }
 
 const directionKey = 'reviewDirection'
 const groupKey = 'reviewGroup'
-export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar, plural, words }: Props) {
+export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar, plural, tense, words }: Props) {
+  // The case and verb drills bring their own direction, frame and accepted answers.
+  const drill = grammar ?? tense
   // The ID of the only group to review; null reviews every word.
   const [group, setGroup] = useState(() => localStorage.getItem(groupKey))
   // undefined while loading; the words not yet graded in this round.
@@ -33,6 +37,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
   // Fill in: the word is typed into a gap in its sentence.
   const [direction, setDirection] = useState<string>(
     () =>
+      (tense && `verb${tense[0].toUpperCase()}${tense.slice(1)}`) ??
       (grammar && plural ? `plural${grammar[0].toUpperCase()}${grammar.slice(1)}` : grammar) ??
       localStorage.getItem(directionKey) ??
       'forward',
@@ -137,7 +142,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
       }}
     />
   )
-  const directionPicker = !grammar && (
+  const directionPicker = !drill && (
     <SegmentedControl
       disabled={busy}
       data={[
@@ -183,7 +188,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
         {groupPicker}
         {directionPicker}
         <Text ta="center">
-          Nothing to review right now. {grammar ? 'Due nouns from your words' : 'New and due words'} appear here.
+          Nothing to review right now. {grammar ? 'Due nouns from your words' : tense ? 'Due verbs from your words' : 'New and due words'} appear here.
         </Text>
         <Button
           variant="default"
@@ -202,8 +207,8 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
   const heardOnly = direction === 'listening' && !shown && word.hasAudio
   // Without a stored form an inflected word isn't found; without a gap the card is asked as EN → UK.
   const form = word.sentenceForm ?? word.ukrainian
-  const answers = grammar ? (word.forms ?? []) : undefined
-  const gapped = grammar
+  const answers = drill ? (word.forms ?? []) : undefined
+  const gapped = drill
     ? `${word.frame} _____ (${word.stressed ?? word.ukrainian}).`
     : direction === 'fill' && word.sentence
       ? gap(word.sentence, form)
@@ -222,11 +227,15 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
         : word.sentence
       : undefined
   // A case drill speaks its whole sentence; the word's own audio is only the dictionary form.
-  const playButton = (grammar || word.hasAudio) && (
+  const playButton = (drill || word.hasAudio) && (
     <Button
       variant="subtle"
       onClick={() =>
-        run('Playing audio', () => playAudio(word, grammar ? `drill-audio?direction=${direction}` : 'audio'))
+        run('Playing audio', () => {
+          // A verb card asks one subject, and the audio must say the same.
+          const subject = word.subject ? `&subject=${word.subject}` : ''
+          return playAudio(word, drill ? `drill-audio?direction=${direction}${subject}` : 'audio')
+        })
       }
     >
       Play
@@ -302,8 +311,8 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
                 key={word.id}
                 aria-label="Ukrainian word"
                 placeholder={
-                  grammar
-                    ? `${grammar[0].toUpperCase()}${grammar.slice(1)}${plural ? ' plural' : ''} form`
+                  drill
+                    ? `${drill[0].toUpperCase()}${drill.slice(1)}${plural ? ' plural' : ''} form`
                     : 'Type it in Ukrainian'
                 }
                 lang="uk"
@@ -327,7 +336,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
               <Text c={correct ? 'green' : 'red'} role="status" ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
                 {correct ? 'Correct' : `Wrong, you typed: ${typed}`}
               </Text>
-              {!grammar && normalize(expected) !== normalize(word.ukrainian) && (
+              {!drill && normalize(expected) !== normalize(word.ukrainian) && (
                 <Text ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
                   In this sentence: <span lang="uk">{expected}</span>
                 </Text>
@@ -339,7 +348,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
               {word.translation}
             </Text>
           )}
-          {!grammar && word.sentence && (
+          {!drill && word.sentence && (
             <Stack align="center" gap={4}>
               <Text lang="uk" ta="center" ff="heading" size="xl">
                 {word.sentence}
