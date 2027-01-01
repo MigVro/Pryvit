@@ -31,7 +31,7 @@ Ideas to make Pryvit more effective. Suggested order: 1, 3, 2.
 ## Later
 
 14. **Check quick taps on the Read tab** (2026-12-29). Done 2026-12-29: 16 words added in 23 s were all processed, with no warnings or failures in the Worker logs (`words-poison` not read directly). All HTTP calls returned 200, so recovery from Speech F0 throttling is still untested.
-15. **Make the GitHub repo public** (2026-12-30). Private for now; needed before applying, so recruiters can see it.
+15. **Make the GitHub repo public** (2026-12-30). Done 2027-01-01.
 
 ## Nice to have
 
