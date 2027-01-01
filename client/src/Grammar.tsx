@@ -1,9 +1,32 @@
 import { useState } from 'react'
-import { Accordion, List, Select, Stack, Text } from '@mantine/core'
+import { Accordion, List, SegmentedControl, Select, Stack, Text } from '@mantine/core'
 import Review, { type Props } from './Review.tsx'
 
 // In the order of the dropdown.
 const lessons = {
+  // Drilled in the plural only: the singular is the word itself.
+  nominative: {
+    title: 'the nominative (називний відмінок)',
+    use: (
+      <>
+        It is the dictionary form, used for the subject (<span lang="uk">столи стоять тут</span>) and after{' '}
+        <span lang="uk">це</span> (<span lang="uk">це книги</span>).
+      </>
+    ),
+    rules: [
+      ['Feminine or masculine in -а, -я', '-и, -і, -ї', 'книга → книги, земля → землі, мрія → мрії'],
+      ['Masculine ending in a consonant or -о', '-и', 'стіл → столи, парк → парки, батько → батьки'],
+      ['Masculine, soft ending or -й', '-і, -ї', 'вчитель → вчителі, музей → музеї'],
+      ['Feminine ending in a consonant', '-і', 'ніч → ночі, подорож → подорожі'],
+      ['Neuter', '-а, -я', 'вікно → вікна, море → моря'],
+    ],
+    note: (
+      <>
+        The stem vowel can change (<span lang="uk">кінь → коні</span>), and a few plurals are irregular:{' '}
+        <span lang="uk">людина → люди, дитина → діти, око → очі</span>.
+      </>
+    ),
+  },
   genitive: {
     title: 'the genitive (родовий відмінок)',
     use: (
@@ -141,45 +164,65 @@ const lessons = {
 }
 
 const caseKey = 'grammarCase'
+const numberKey = 'grammarNumber'
 
-export default function Grammar(props: Omit<Props, 'grammar'>) {
-  const [grammar, setGrammar] = useState<keyof typeof lessons>(() => {
+export default function Grammar(props: Omit<Props, 'grammar' | 'plural'>) {
+  const [plural, setPlural] = useState(() => localStorage.getItem(numberKey) === 'plural')
+  const [chosen, setGrammar] = useState<keyof typeof lessons>(() => {
     const stored = localStorage.getItem(caseKey)
     return stored && stored in lessons ? (stored as keyof typeof lessons) : 'accusative'
   })
-  const lesson = lessons[grammar]
+  const grammar = chosen === 'nominative' && !plural ? 'accusative' : chosen
+  // The other lessons describe singular endings.
+  const lesson = !plural || grammar === 'nominative' ? lessons[grammar] : undefined
 
   return (
     <Stack>
+      <SegmentedControl
+        aria-label="Number to drill"
+        data={[
+          { value: 'singular', label: 'Singular' },
+          { value: 'plural', label: 'Plural' },
+        ]}
+        value={plural ? 'plural' : 'singular'}
+        onChange={(value) => {
+          setPlural(value === 'plural')
+          localStorage.setItem(numberKey, value)
+        }}
+      />
       <Select
         aria-label="Case to drill"
         allowDeselect={false}
-        data={Object.keys(lessons).map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }))}
+        data={Object.keys(lessons)
+          .filter((value) => plural || value !== 'nominative')
+          .map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }))}
         value={grammar}
         onChange={(value) => {
           setGrammar(value as keyof typeof lessons)
           localStorage.setItem(caseKey, value!)
         }}
       />
-      <Accordion variant="separated">
-        <Accordion.Item value="lesson">
-          <Accordion.Control>Lesson: {lesson.title}, singular</Accordion.Control>
-          <Accordion.Panel>
-            <Stack gap="xs">
-              <Text>{lesson.use}</Text>
-              <List spacing={4}>
-                {lesson.rules.map(([noun, ending, examples]) => (
-                  <List.Item key={noun}>
-                    {noun}: {ending} (<span lang="uk">{examples}</span>)
-                  </List.Item>
-                ))}
-              </List>
-              <Text>{lesson.note}</Text>
-            </Stack>
-          </Accordion.Panel>
-        </Accordion.Item>
-      </Accordion>
-      <Review key={grammar} {...props} grammar={grammar} />
+      {lesson && (
+        <Accordion variant="separated">
+          <Accordion.Item value="lesson">
+            <Accordion.Control>Lesson: {lesson.title}, {plural ? 'plural' : 'singular'}</Accordion.Control>
+            <Accordion.Panel>
+              <Stack gap="xs">
+                <Text>{lesson.use}</Text>
+                <List spacing={4}>
+                  {lesson.rules.map(([noun, ending, examples]) => (
+                    <List.Item key={noun}>
+                      {noun}: {ending} (<span lang="uk">{examples}</span>)
+                    </List.Item>
+                  ))}
+                </List>
+                <Text>{lesson.note}</Text>
+              </Stack>
+            </Accordion.Panel>
+          </Accordion.Item>
+        </Accordion>
+      )}
+      <Review key={`${grammar} ${plural}`} {...props} grammar={grammar} plural={plural} />
     </Stack>
   )
 }

@@ -15,12 +15,15 @@ export type Props = {
   groups: { id: number; name: string }[]
   // Drills this case of the nouns instead of offering the word directions.
   grammar?: keyof typeof caseFrames
+  // Drills that case in the plural.
+  plural?: boolean
 }
 
 const directionKey = 'reviewDirection'
 const groupKey = 'reviewGroup'
 // Each takes any noun in its case.
 const caseFrames = {
+  nominative: ['Це', 'Ось', 'Там'],
   accusative: ['Я думаю про', 'Ми говоримо про', 'Дякую за'],
   locative: ['Все тримається на', 'Я зосереджуюся на', 'Зупинімося на'],
   genitive: ['Це для', 'Я не можу без', 'Це залежить від'],
@@ -29,7 +32,7 @@ const caseFrames = {
   vocative: ['Привіт,', 'Дякую тобі,', 'До побачення,'],
 }
 
-export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar, words }: Props) {
+export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar, plural, words }: Props) {
   // The ID of the only group to review; null reviews every word.
   const [group, setGroup] = useState(() => localStorage.getItem(groupKey))
   // undefined while loading; the words not yet graded in this round.
@@ -40,7 +43,10 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
   // Reverse: the translation is shown and the Ukrainian is typed. Listening: the word is heard before it is seen.
   // Fill in: the word is typed into a gap in its sentence.
   const [direction, setDirection] = useState<string>(
-    () => grammar ?? localStorage.getItem(directionKey) ?? 'forward',
+    () =>
+      (grammar && plural ? `plural${grammar[0].toUpperCase()}${grammar.slice(1)}` : grammar) ??
+      localStorage.getItem(directionKey) ??
+      'forward',
   )
   const typing = direction !== 'forward' && direction !== 'listening'
   const [typed, setTyped] = useState('')
@@ -300,7 +306,11 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
               <TextInput
                 key={word.id}
                 aria-label="Ukrainian word"
-                placeholder={grammar ? `${grammar[0].toUpperCase()}${grammar.slice(1)} form` : 'Type it in Ukrainian'}
+                placeholder={
+                  grammar
+                    ? `${grammar[0].toUpperCase()}${grammar.slice(1)}${plural ? ' plural' : ''} form`
+                    : 'Type it in Ukrainian'
+                }
                 lang="uk"
                 autoFocus={focusPrompt}
                 autoComplete="off"
