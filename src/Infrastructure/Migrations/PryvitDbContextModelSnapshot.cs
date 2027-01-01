@@ -127,6 +127,25 @@ namespace Infrastructure.Migrations
                     b.ToTable("VerbForms");
                 });
 
+            modelBuilder.Entity("Domain.VerbPartner", b =>
+                {
+                    b.Property<string>("Lemma")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Partner")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<bool>("IsPerfective")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Lemma", "Partner");
+
+                    b.ToTable("VerbPartners");
+                });
+
             modelBuilder.Entity("Domain.Word", b =>
                 {
                     b.Property<int>("Id")

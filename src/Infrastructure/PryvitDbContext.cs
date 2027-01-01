@@ -11,6 +11,7 @@ public class PryvitDbContext(DbContextOptions<PryvitDbContext> options) : DbCont
     public DbSet<StressForm> StressForms => Set<StressForm>();
     public DbSet<NounForm> NounForms => Set<NounForm>();
     public DbSet<VerbForm> VerbForms => Set<VerbForm>();
+    public DbSet<VerbPartner> VerbPartners => Set<VerbPartner>();
     public DbSet<ImportedWord> ImportedWords => Set<ImportedWord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -54,6 +55,12 @@ public class PryvitDbContext(DbContextOptions<PryvitDbContext> options) : DbCont
             // As for NounForm: Lemma is compared with Words.Ukrainian, and stress marks tell forms apart.
             form.Property(f => f.Lemma).HasMaxLength(VerbForm.MaxLemmaLength);
             form.Property(f => f.Form).HasMaxLength(VerbForm.MaxLength).UseCollation("Latin1_General_100_BIN2");
+        });
+        modelBuilder.Entity<VerbPartner>(partner =>
+        {
+            partner.HasKey(p => new { p.Lemma, p.Partner });
+            partner.Property(p => p.Lemma).HasMaxLength(VerbForm.MaxLemmaLength);
+            partner.Property(p => p.Partner).HasMaxLength(VerbForm.MaxLength).UseCollation("Latin1_General_100_BIN2");
         });
         modelBuilder.Entity<WordReview>().HasKey(r => new { r.WordId, r.Direction });
         modelBuilder.Entity<WordGroup>(group =>
