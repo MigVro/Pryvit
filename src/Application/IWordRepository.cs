@@ -15,6 +15,9 @@ public record DueWordsQuery(Guid OwnerId, DateTime Now, int Limit, int? GroupId,
 
     /// <summary>The drill that asks for the verb of the other aspect.</summary>
     public bool Partner => Direction == ReviewDirection.VerbAspect;
+
+    /// <summary>The drill that asks for the noun after a number.</summary>
+    public bool Numeral => Direction == ReviewDirection.Numeral;
 }
 
 public interface IWordRepository
@@ -24,7 +27,8 @@ public interface IWordRepository
     /// <summary>
     /// The owner's translated words that are due in this direction, longest waiting first.
     /// For a case drill only the words that are nouns with a form in that case, for a verb drill only verbs with
-    /// a form in that tense, for the aspect drill only verbs with a partner.
+    /// a form in that tense, for the aspect drill only verbs with a partner,
+    /// for the numeral drill only nouns with both plural forms it asks for.
     /// </summary>
     Task<IReadOnlyList<Word>> ListDueAsync(DueWordsQuery query, CancellationToken cancellationToken);
 

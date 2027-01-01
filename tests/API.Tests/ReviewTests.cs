@@ -285,6 +285,49 @@ public class ReviewTests(ApiFactory factory)
         Assert.Contains("зачекати", factory.Speech.Sentences);
     }
 
+    [Theory]
+    [InlineData(2, GrammaticalCase.Nominative)]
+    [InlineData(5, GrammaticalCase.Genitive)]
+    [InlineData(11, GrammaticalCase.Genitive)]
+    [InlineData(12, GrammaticalCase.Genitive)]
+    [InlineData(21, null)]
+    [InlineData(24, GrammaticalCase.Nominative)]
+    [InlineData(100, GrammaticalCase.Genitive)]
+    public void A_number_decides_the_plural(int number, GrammaticalCase? expected) =>
+        Assert.Equal(expected, NumeralDrill.PluralCase(number));
+
+    [Fact]
+    public async Task Numeral_drill_asks_for_the_noun_after_a_number()
+    {
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PryvitDbContext>();
+            await db.NounForms.ExecuteDeleteAsync();
+            db.NounForms.AddRange(
+                Plural("книга", GrammaticalCase.Nominative, "кни\u0301ги"),
+                Plural("книга", GrammaticalCase.Genitive, "книг"),
+                Plural("киянин", GrammaticalCase.Nominative, "кияни"),
+                Plural("киянин", GrammaticalCase.Genitive, "киян"),
+                // No genitive plural.
+                Plural("стіл", GrammaticalCase.Nominative, "столи"));
+            await db.SaveChangesAsync();
+        }
+
+        var client = ClientForNewUser();
+        await AddAsync(client, "книга", "book");
+        await AddAsync(client, "киянин", "Kyivan");
+        await AddAsync(client, "стіл", "table");
+
+        var card = Assert.Single((await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=numeral"))!);
+        var expected = NumeralDrill.PluralCase(int.Parse(card.Frame!)) switch
+        {
+            GrammaticalCase.Nominative => "книги",
+            GrammaticalCase.Genitive => "книг",
+            _ => "книга",
+        };
+        Assert.Equal([expected], card.Forms!);
+    }
+
     private static VerbForm Verb(
         string lemma, VerbTense tense, VerbSubject subject, string form, bool isAlternative = false) =>
         new() { Lemma = lemma, Tense = tense, Subject = subject, Form = form, IsAlternative = isAlternative };

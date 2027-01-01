@@ -112,6 +112,29 @@ public class WordsController(
             }));
         }
 
+        if (query.Numeral)
+        {
+            var lemmas = due.Select(w => w.Ukrainian).ToList();
+            var nominatives = (await words.GetNounFormsAsync(
+                    lemmas, GrammaticalCase.Nominative, GrammaticalNumber.Plural, cancellationToken))
+                .ToLookup(f => f.Lemma, f => f.Form, StringComparer.OrdinalIgnoreCase);
+            var genitives = (await words.GetNounFormsAsync(
+                    lemmas, GrammaticalCase.Genitive, GrammaticalNumber.Plural, cancellationToken))
+                .ToLookup(f => f.Lemma, f => f.Form, StringComparer.OrdinalIgnoreCase);
+            return Ok(responses.Where(r => Drillable(nominatives, r) && Drillable(genitives, r)).Select(r =>
+            {
+                var number = NumeralDrill.Number();
+                var forms = NumeralDrill.PluralCase(number) switch
+                {
+                    // The stress after 2-4 can differ from the plural's (сестри), so none is shown.
+                    GrammaticalCase.Nominative => nominatives[r.Ukrainian].Select(f => f.Replace("\u0301", "")),
+                    GrammaticalCase.Genitive => genitives[r.Ukrainian],
+                    _ => [r.Ukrainian],
+                };
+                return r with { Forms = forms.ToArray(), Frame = number.ToString() };
+            }));
+        }
+
         if (query.Case is not { } grammaticalCase)
         {
             return Ok(responses);

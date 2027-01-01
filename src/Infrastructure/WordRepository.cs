@@ -47,6 +47,16 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
             due = due.Where(w => db.VerbPartners.Any(p => p.Lemma == w.Ukrainian));
         }
 
+        if (query.Numeral)
+        {
+            due = due.Where(w => !NumeralDrill.LeftOut.Contains(w.Ukrainian)
+                && !w.Ukrainian.EndsWith("анин") && !w.Ukrainian.EndsWith("янин")
+                && db.NounForms.Any(f => f.Lemma == w.Ukrainian && f.Number == GrammaticalNumber.Plural
+                    && f.Case == GrammaticalCase.Nominative && !f.IsAlternative)
+                && db.NounForms.Any(f => f.Lemma == w.Ukrainian && f.Number == GrammaticalNumber.Plural
+                    && f.Case == GrammaticalCase.Genitive && !f.IsAlternative));
+        }
+
         return await due
             // A new word has waited since it was added, so new words don't crowd out overdue ones.
             .OrderBy(w => w.Reviews.Where(r => r.Direction == query.Direction).Select(r => r.DueAt).FirstOrDefault()
