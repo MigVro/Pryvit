@@ -5,7 +5,7 @@ import { gap, normalize } from './normalize.ts'
 
 export type Props = {
   callApi: (path: string, method?: string, body?: unknown) => Promise<Response>
-  playAudio: (word: Word, source?: 'audio' | 'sentence-audio') => Promise<void>
+  playAudio: (word: Word, source?: 'audio' | 'sentence-audio' | `drill-audio?direction=${string}`) => Promise<void>
   run: (description: string, action: () => Promise<void>) => Promise<void>
   // undefined while the word list loads.
   hasWords: boolean | undefined
@@ -14,24 +14,13 @@ export type Props = {
   onAddWords: () => void
   groups: { id: number; name: string }[]
   // Drills this case of the nouns instead of offering the word directions.
-  grammar?: keyof typeof caseFrames
+  grammar?: 'nominative' | 'accusative' | 'locative' | 'genitive' | 'dative' | 'instrumental' | 'vocative'
   // Drills that case in the plural.
   plural?: boolean
 }
 
 const directionKey = 'reviewDirection'
 const groupKey = 'reviewGroup'
-// Each takes any noun in its case.
-const caseFrames = {
-  nominative: ['Це', 'Ось', 'Там'],
-  accusative: ['Я думаю про', 'Ми говоримо про', 'Дякую за'],
-  locative: ['Все тримається на', 'Я зосереджуюся на', 'Зупинімося на'],
-  genitive: ['Це для', 'Я не можу без', 'Це залежить від'],
-  dative: ['Я довіряю', 'Я радію', 'Завдяки'],
-  instrumental: ['Я пишаюся', 'Я цікавлюся', 'Я стою перед'],
-  vocative: ['Привіт,', 'Дякую тобі,', 'До побачення,'],
-}
-
 export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar, plural, words }: Props) {
   // The ID of the only group to review; null reviews every word.
   const [group, setGroup] = useState(() => localStorage.getItem(groupKey))
@@ -215,7 +204,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
   const form = word.sentenceForm ?? word.ukrainian
   const answers = grammar ? (word.forms ?? []) : undefined
   const gapped = grammar
-    ? `${caseFrames[grammar][word.id % caseFrames[grammar].length]} _____ (${word.stressed ?? word.ukrainian}).`
+    ? `${word.frame} _____ (${word.stressed ?? word.ukrainian}).`
     : direction === 'fill' && word.sentence
       ? gap(word.sentence, form)
       : undefined
@@ -232,8 +221,14 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
         ? gap(word.sentence, form)
         : word.sentence
       : undefined
-  const playButton = word.hasAudio && (
-    <Button variant="subtle" onClick={() => run('Playing audio', () => playAudio(word))}>
+  // A case drill speaks its whole sentence; the word's own audio is only the dictionary form.
+  const playButton = (grammar || word.hasAudio) && (
+    <Button
+      variant="subtle"
+      onClick={() =>
+        run('Playing audio', () => playAudio(word, grammar ? `drill-audio?direction=${direction}` : 'audio'))
+      }
+    >
       Play
     </Button>
   )

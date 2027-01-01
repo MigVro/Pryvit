@@ -25,7 +25,7 @@ import { AuthenticatedTemplate, UnauthenticatedTemplate, useMsal } from '@azure/
 import Grammar from './Grammar.tsx'
 import ImportExport from './ImportExport.tsx'
 import Read from './Read.tsx'
-import Review from './Review.tsx'
+import Review, { type Props } from './Review.tsx'
 
 const apiScopes = [import.meta.env.VITE_API_SCOPE]
 
@@ -45,6 +45,8 @@ export type Word = {
   groups: string[]
   // Only in a case drill: the accepted answers, the one to show first.
   forms?: string[] | null
+  // Only in a case drill: the words before the gap.
+  frame?: string | null
 }
 
 // The worker marks a word processed when it has done all it can, including what it skipped.
@@ -373,7 +375,7 @@ export default function App() {
     await loadWords()
   }
 
-  async function playAudio(word: Word, source: 'audio' | 'sentence-audio' = 'audio') {
+  async function playAudio(word: Word, source: Parameters<Props['playAudio']>[1] = 'audio') {
     const response = await callApi(`/words/${word.id}/${source}`)
     if (!response.ok) {
       throw new Error(`Loading the audio failed: API returned ${response.status}`)
