@@ -42,6 +42,7 @@ flowchart LR
     api --> sql
     api -->|word ID| queue
     api -->|reads audio| blobs
+    api -->|"speaks drill sentences"| speech
     queue -->|"starts and feeds"| worker
     worker --> sql
     worker --> translator
@@ -59,7 +60,7 @@ Adding a word:
 
 On the Read tab you paste a Ukrainian text and tap the words you don't know; each is added with the sentence it came from, which then serves as its example.
 
-The Grammar tab teaches six noun cases (accusative, genitive, dative, instrumental, locative and vocative), singular only: a short lesson, then a drill that has you type the right form of a noun from your own list into a fixed sentence.
+The Grammar tab teaches six noun cases (accusative, genitive, dative, instrumental, locative and vocative), singular and plural: a short lesson, then a drill that has you type the right form of a noun from your own list into a fixed sentence and hear that sentence. The nominative is drilled in the plural only.
 
 You can import and export words as CSV (`ukrainian,translation,groups`, with `;` between groups). The worker adds imported words a few at a time, to stay within the free tiers.
 
