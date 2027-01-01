@@ -163,6 +163,73 @@ const lessons = {
   },
 }
 
+// The plural endings; what each case is used for doesn't change.
+const pluralLessons = {
+  genitive: {
+    rules: [
+      ['Feminine in -а, neuter in -о', 'no ending', 'книга → книг, школа → шкіл, вікно → вікон'],
+      ['Masculine', '-ів, -їв', 'стіл → столів, брат → братів, музей → музеїв'],
+      ['Neuter in -е', '-ів', 'море → морів, поле → полів'],
+      ['Feminine in -я, neuter in -ння', 'soft ending or -й', 'земля → земель, мрія → мрій, питання → питань'],
+      ['Feminine ending in a consonant, some soft masculines', '-ей', 'ніч → ночей, кінь → коней, гість → гостей'],
+    ],
+    note: (
+      <>
+        Without an ending, a vowel may appear or change: <span lang="uk">сестра → сестер, книжка → книжок, нога → ніг</span>.
+      </>
+    ),
+  },
+  dative: {
+    rules: [
+      ['Hard stem', '-ам', 'книга → книгам, стіл → столам, вікно → вікнам'],
+      ['Soft stem or -й', '-ям', 'земля → землям, вчитель → вчителям, музей → музеям'],
+      ['After ж, ч, ш, щ', '-ам', 'ніч → ночам, миша → мишам'],
+    ],
+    note: (
+      <>
+        All genders share these endings. Irregular: <span lang="uk">людина → людям, дитина → дітям</span>.
+      </>
+    ),
+  },
+  accusative: {
+    rules: [
+      ['Not alive', 'like the nominative', 'стіл → столи, книга → книги, вікно → вікна'],
+      ['People', 'like the genitive', 'брат → братів, сестра → сестер, вчитель → вчителів'],
+      ['Animals', 'either one', 'кіт → коти or котів, кінь → коні or коней'],
+    ],
+    note: <>Whether the noun is alive decides the ending, in every gender.</>,
+  },
+  instrumental: {
+    rules: [
+      ['Hard stem', '-ами', 'книга → книгами, стіл → столами, вікно → вікнами'],
+      ['Soft stem or -й', '-ями', 'земля → землями, вчитель → вчителями, музей → музеями'],
+      ['After ж, ч, ш, щ', '-ами', 'ніч → ночами, миша → мишами'],
+      ['A few words', '-ьми', 'людина → людьми, дитина → дітьми, кінь → кіньми (or конями)'],
+    ],
+    note: <>All genders share these endings.</>,
+  },
+  locative: {
+    rules: [
+      ['Hard stem', '-ах', 'книга → книгах, стіл → столах, вікно → вікнах'],
+      ['Soft stem or -й', '-ях', 'земля → землях, море → морях, музей → музеях'],
+      ['After ж, ч, ш, щ', '-ах', 'ніч → ночах, миша → мишах'],
+    ],
+    note: (
+      <>
+        Unlike the singular, <span lang="uk">к, г, х</span> don’t change: <span lang="uk">рука → руках, нога → ногах</span>.
+      </>
+    ),
+  },
+  vocative: {
+    rules: [['All nouns', 'like the nominative', 'брат → брати, сестра → сестри, друг → друзі']],
+    note: (
+      <>
+        Only the singular has its own vocative ending.
+      </>
+    ),
+  },
+}
+
 const caseKey = 'grammarCase'
 const numberKey = 'grammarNumber'
 
@@ -173,8 +240,8 @@ export default function Grammar(props: Omit<Props, 'grammar' | 'plural'>) {
     return stored && stored in lessons ? (stored as keyof typeof lessons) : 'accusative'
   })
   const grammar = chosen === 'nominative' && !plural ? 'accusative' : chosen
-  // The other lessons describe singular endings.
-  const lesson = !plural || grammar === 'nominative' ? lessons[grammar] : undefined
+  const lesson =
+    plural && grammar !== 'nominative' ? { ...lessons[grammar], ...pluralLessons[grammar] } : lessons[grammar]
 
   return (
     <Stack>
@@ -202,26 +269,24 @@ export default function Grammar(props: Omit<Props, 'grammar' | 'plural'>) {
           localStorage.setItem(caseKey, value!)
         }}
       />
-      {lesson && (
-        <Accordion variant="separated">
-          <Accordion.Item value="lesson">
-            <Accordion.Control>Lesson: {lesson.title}, {plural ? 'plural' : 'singular'}</Accordion.Control>
-            <Accordion.Panel>
-              <Stack gap="xs">
-                <Text>{lesson.use}</Text>
-                <List spacing={4}>
-                  {lesson.rules.map(([noun, ending, examples]) => (
-                    <List.Item key={noun}>
-                      {noun}: {ending} (<span lang="uk">{examples}</span>)
-                    </List.Item>
-                  ))}
-                </List>
-                <Text>{lesson.note}</Text>
-              </Stack>
-            </Accordion.Panel>
-          </Accordion.Item>
-        </Accordion>
-      )}
+      <Accordion variant="separated">
+        <Accordion.Item value="lesson">
+          <Accordion.Control>Lesson: {lesson.title}, {plural ? 'plural' : 'singular'}</Accordion.Control>
+          <Accordion.Panel>
+            <Stack gap="xs">
+              <Text>{lesson.use}</Text>
+              <List spacing={4}>
+                {lesson.rules.map(([noun, ending, examples]) => (
+                  <List.Item key={noun}>
+                    {noun}: {ending} (<span lang="uk">{examples}</span>)
+                  </List.Item>
+                ))}
+              </List>
+              <Text>{lesson.note}</Text>
+            </Stack>
+          </Accordion.Panel>
+        </Accordion.Item>
+      </Accordion>
       <Review key={`${grammar} ${plural}`} {...props} grammar={grammar} plural={plural} />
     </Stack>
   )
