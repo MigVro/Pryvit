@@ -100,7 +100,7 @@ export default function App() {
 
   async function callApi(path: string, method = 'GET', body?: unknown) {
     const request = { scopes: apiScopes, account }
-    const redirectUri = `${window.location.origin}/redirect.html`
+    const redirectUri = `${window.location.origin}${import.meta.env.BASE_URL}redirect.html`
     const token = await instance.acquireTokenSilent({ ...request, redirectUri }).catch(async (e) => {
       if (!(e instanceof InteractionRequiredAuthError)) {
         throw e

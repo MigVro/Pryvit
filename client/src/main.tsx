@@ -30,7 +30,8 @@ const msal = new PublicClientApplication({
     clientId: import.meta.env.VITE_ENTRA_CLIENT_ID,
     authority: import.meta.env.VITE_ENTRA_AUTHORITY,
     knownAuthorities: import.meta.env.VITE_ENTRA_KNOWN_AUTHORITIES.split(','),
-    redirectUri: window.location.origin,
+    // The app may sit under a subpath (vite build --base); at the root it stays the bare origin.
+    redirectUri: window.location.origin + import.meta.env.BASE_URL.replace(/^\/$/, ''),
   },
 })
 
