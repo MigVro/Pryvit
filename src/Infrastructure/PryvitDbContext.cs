@@ -10,6 +10,7 @@ public class PryvitDbContext(DbContextOptions<PryvitDbContext> options) : DbCont
     public DbSet<WordReview> WordReviews => Set<WordReview>();
     public DbSet<StressForm> StressForms => Set<StressForm>();
     public DbSet<NounForm> NounForms => Set<NounForm>();
+    public DbSet<NounGender> NounGenders => Set<NounGender>();
     public DbSet<VerbForm> VerbForms => Set<VerbForm>();
     public DbSet<AdjectiveForm> AdjectiveForms => Set<AdjectiveForm>();
     public DbSet<VerbPartner> VerbPartners => Set<VerbPartner>();
@@ -49,6 +50,11 @@ public class PryvitDbContext(DbContextOptions<PryvitDbContext> options) : DbCont
             // Lemma keeps the default collation: it is compared with Words.Ukrainian.
             form.Property(f => f.Lemma).HasMaxLength(NounForm.MaxLength);
             form.Property(f => f.Form).HasMaxLength(NounForm.MaxLength).UseCollation("Latin1_General_100_BIN2");
+        });
+        modelBuilder.Entity<NounGender>(noun =>
+        {
+            noun.HasKey(n => n.Lemma);
+            noun.Property(n => n.Lemma).HasMaxLength(NounForm.MaxLength);
         });
         modelBuilder.Entity<VerbForm>(form =>
         {

@@ -110,6 +110,20 @@ namespace Infrastructure.Migrations
                     b.ToTable("NounForms");
                 });
 
+            modelBuilder.Entity("Domain.NounGender", b =>
+                {
+                    b.Property<string>("Lemma")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("Gender")
+                        .HasColumnType("int");
+
+                    b.HasKey("Lemma");
+
+                    b.ToTable("NounGenders");
+                });
+
             modelBuilder.Entity("Domain.StressForm", b =>
                 {
                     b.Property<string>("Plain")
