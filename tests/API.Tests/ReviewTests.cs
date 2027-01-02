@@ -382,6 +382,14 @@ public class ReviewTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(url + "anything")).StatusCode);
         (await client.GetAsync(url + Uri.EscapeDataString(card.Frame!))).EnsureSuccessStatusCode();
         Assert.Contains($"{card.Frame} книги.", factory.Speech.Sentences);
+
+        var sentence = await client.GetFromJsonAsync<DrillSentenceResponse>(
+            $"/words/{noun.Id}/drill-sentence?direction=preposition&frame={Uri.EscapeDataString(card.Frame!)}");
+        Assert.Equal(new($"{card.Frame} книги.", $"English: {card.Frame} книги."), sentence);
+        Assert.Equal(HttpStatusCode.NotFound, (await ClientForNewUser().GetAsync(
+            $"/words/{noun.Id}/drill-sentence?direction=preposition&frame=%D0%91%D0%B5%D0%B7")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.GetAsync($"/words/{noun.Id}/drill-sentence?direction=verbAspect")).StatusCode);
     }
 
     private static VerbForm Verb(

@@ -236,6 +236,17 @@ resource workerTranslator 'Microsoft.Authorization/roleAssignments@2022-04-01' =
   }
 }
 
+// The drill sentences are translated when a card is answered.
+resource apiTranslator 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(translator.id, apiIdentity.id, cognitiveUserRoleId)
+  scope: translator
+  properties: {
+    principalId: apiIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', cognitiveUserRoleId)
+  }
+}
+
 resource workerOpenAi 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(openAi.id, workerIdentity.id, openAiUserRoleId)
   scope: openAi
@@ -430,6 +441,10 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = if (!empty(apiImage)) {
               name: 'Speech__ResourceId'
               value: speech.id
             }
+            {
+              name: 'Translator__Endpoint'
+              value: translator.properties.endpoints.TextTranslation
+            }
           ]
           resources: {
             cpu: json('0.25')
@@ -443,7 +458,7 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = if (!empty(apiImage)) {
       }
     }
   }
-  dependsOn: [acrPull, apiTelemetry, apiSpeech]
+  dependsOn: [acrPull, apiTelemetry, apiSpeech, apiTranslator]
 }
 
 // No ingress: it only reads the queue. KEDA starts a replica when words has messages and stops it when idle.

@@ -1,3 +1,4 @@
+using Azure.AI.Translation.Text;
 using Azure.Core;
 using Azure.Identity;
 using Azure.Monitor.OpenTelemetry.AspNetCore;
@@ -26,6 +27,10 @@ builder.Services.AddAzureClients(clients =>
 {
     clients.AddQueueServiceClient(builder.Configuration.GetSection("Storage:Queues"));
     clients.AddBlobServiceClient(builder.Configuration.GetSection("Storage:Blobs"));
+    // Only the drill sentences are translated here, so the endpoint is read when first used.
+    clients.AddClient<TextTranslationClient, TextTranslationClientOptions>((options, credential, _) =>
+        new TextTranslationClient(credential, builder.Configuration.GetValue<Uri>("Translator:Endpoint")
+            ?? throw new InvalidOperationException("Translator:Endpoint is not configured."), options: options));
 });
 builder.Services.AddSingleton<IWordQueue, StorageWordQueue>();
 builder.Services.AddSingleton<IAudioStore, BlobAudioStore>();
@@ -35,6 +40,7 @@ builder.Services.AddOptions<SpeechOptions>().BindConfiguration("Speech")
     .Validate(o => o.Region != "" && o.ResourceId != "", "Speech:Region and Speech:ResourceId are not configured.");
 builder.Services.AddSingleton<TokenCredential>(_ => new DefaultAzureCredential());
 builder.Services.AddHttpClient<ISpeech, AzureSpeech>();
+builder.Services.AddScoped<ITranslator, AzureTranslator>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>

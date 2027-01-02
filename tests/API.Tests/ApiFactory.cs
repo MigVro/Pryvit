@@ -56,6 +56,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IWordQueue>(Queue);
             services.AddSingleton<IAudioStore>(Audio);
             services.AddSingleton<ISpeech>(Speech);
+            services.AddSingleton<ITranslator>(new FakeTranslator());
         });
     }
 

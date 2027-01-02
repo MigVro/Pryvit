@@ -63,6 +63,8 @@ public class WordsController(
         string? Noun = null,
         [property: JsonConverter(typeof(JsonStringEnumConverter))] AdjectiveGender? Gender = null);
 
+    public record DrillSentenceResponse(string Sentence, string Translation);
+
     // Subject is needed in a verb drill only, Gender in an adjective drill only, Frame in the preposition drill only:
     // the card says which was asked.
     public record DrillAudioRequest(
@@ -442,11 +444,79 @@ public class WordsController(
     public Task<IActionResult> SentenceAudio(int id, CancellationToken cancellationToken) =>
         StreamAudioAsync(id, word => word.SentenceAudioBlobName, cancellationToken);
 
+    // For the card once it is answered: the whole sentence and its English.
+    [HttpGet("{id:int}/drill-sentence")]
+    public async Task<IActionResult> DrillSentence(
+        int id, [FromQuery] DrillAudioRequest request, [FromServices] ITranslator translator,
+        CancellationToken cancellationToken)
+    {
+        // The aspect drill asks for a lone verb, not a sentence.
+        if (request.Direction == ReviewDirection.VerbAspect)
+        {
+            return BadRequest();
+        }
+
+        var (sentence, error) = await DrillSentenceAsync(id, request, cancellationToken);
+        if (sentence is null)
+        {
+            return error!;
+        }
+
+        try
+        {
+            return Ok(new DrillSentenceResponse(sentence, await translator.TranslateAsync(sentence, cancellationToken)));
+        }
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(e, "Translating the drill sentence of word {WordId} failed", id);
+            return Problem("The sentence couldn't be translated; try again in a minute.",
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
     // The sentence is built here, not sent by the client, so nobody can have any text spoken on our quota.
     [HttpGet("{id:int}/drill-audio")]
     public async Task<IActionResult> DrillAudio(
         int id, [FromQuery] DrillAudioRequest request, [FromServices] ISpeech speech,
         CancellationToken cancellationToken)
+    {
+        var partner = request.Direction == ReviewDirection.VerbAspect;
+        var (sentence, error) = await DrillSentenceAsync(id, request, cancellationToken);
+        if (sentence is null)
+        {
+            return error!;
+        }
+
+        // Named by the text, so words and users share a recording and a changed frame never plays an old one.
+        var blobName = $"drill/{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sentence)))}.mp3";
+        if (await audio.OpenAsync(blobName, cancellationToken) is { } stored)
+        {
+            return File(stored, "audio/mpeg");
+        }
+
+        byte[] spoken;
+        try
+        {
+            // A lone word takes the word voice, which reads it right more often.
+            spoken = partner
+                ? await speech.SynthesizeWordAsync(sentence, cancellationToken)
+                : await speech.SynthesizeSentenceAsync(sentence, cancellationToken);
+        }
+        // Also a token failure or HttpClient's timeout; only the caller giving up is not an error.
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(e, "Speaking the drill sentence of word {WordId} failed", id);
+            return Problem("The sentence couldn't be spoken; try again in a minute.",
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+
+        await audio.SaveAsync(blobName, spoken, cancellationToken);
+        return File(spoken, "audio/mpeg");
+    }
+
+    // Built here from the drill's own parts, for the audio and the text alike.
+    private async Task<(string? Sentence, IActionResult? Error)> DrillSentenceAsync(
+        int id, DrillAudioRequest request, CancellationToken cancellationToken)
     {
         var direction = request.Direction!.Value;
         var grammaticalCase = CaseDrill.Case(direction);
@@ -459,13 +529,13 @@ public class WordsController(
         if (grammaticalCase is null && adjectiveCase is null && governed is null && !partner
             && (tense is null || request.Subject is null))
         {
-            return BadRequest();
+            return (null, BadRequest());
         }
 
         var word = await words.GetAsync(id, cancellationToken);
         if (word is null || word.OwnerId != OwnerId)
         {
-            return NotFound();
+            return (null, NotFound());
         }
 
         string? frame = null;
@@ -503,37 +573,13 @@ public class WordsController(
 
         if (form is null)
         {
-            return NotFound();
+            return (null, NotFound());
         }
 
         // Without the stress mark: how the voice reads it is unchecked.
         var plain = form.Replace("\u0301", "");
         var sentence = partner ? plain : noun is null ? $"{frame} {plain}." : $"{frame} {plain} {noun}.";
-        // Named by the text, so words and users share a recording and a changed frame never plays an old one.
-        var blobName = $"drill/{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sentence)))}.mp3";
-        if (await audio.OpenAsync(blobName, cancellationToken) is { } stored)
-        {
-            return File(stored, "audio/mpeg");
-        }
-
-        byte[] spoken;
-        try
-        {
-            // A lone word takes the word voice, which reads it right more often.
-            spoken = partner
-                ? await speech.SynthesizeWordAsync(sentence, cancellationToken)
-                : await speech.SynthesizeSentenceAsync(sentence, cancellationToken);
-        }
-        // Also a token failure or HttpClient's timeout; only the caller giving up is not an error.
-        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
-        {
-            logger.LogError(e, "Speaking the drill sentence of word {WordId} failed", id);
-            return Problem("The sentence couldn't be spoken; try again in a minute.",
-                statusCode: StatusCodes.Status503ServiceUnavailable);
-        }
-
-        await audio.SaveAsync(blobName, spoken, cancellationToken);
-        return File(spoken, "audio/mpeg");
+        return (sentence, null);
     }
 
     // SQL's collation may match a lemma that the ordinal lookup doesn't; such a word is left out of the drill.
