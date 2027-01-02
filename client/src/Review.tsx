@@ -59,6 +59,8 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
   // Off after a direction switch or Previous/Next, so focus stays on that control until a card is graded.
   const [focusPrompt, setFocusPrompt] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
+  // Kept with its card, so a late response isn't shown under another one.
+  const [drillSentence, setDrillSentence] = useState<{ card: Word; sentence: string; translation: string }>()
 
   function rememberGroup(id: string | null) {
     setGroup(id)
@@ -246,20 +248,24 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
         ? gap(word.sentence, form)
         : word.sentence
       : undefined
+  // The server builds the sentence from these, so its audio and its text are asked the same way.
+  // A verb card asks one subject; the preposition drill picks a preposition for each card.
+  const subject = word.subject ? `&subject=${word.subject}` : ''
+  const gender = word.gender ? `&gender=${word.gender}` : ''
+  const frame = preposition ? `&frame=${encodeURIComponent(word.frame!)}` : ''
+  const drillQuery = `${subject}${gender}${frame}`
+  async function loadDrillSentence() {
+    const response = await callApi(`/words/${word.id}/drill-sentence?direction=${direction}${drillQuery}`)
+    if (!response.ok) {
+      throw new Error(`Translating the sentence failed: API returned ${response.status}`)
+    }
+    setDrillSentence({ card: word, ...(await response.json()) })
+  }
   // A case drill speaks its whole sentence; the word's own audio is only the dictionary form.
   const playButton = grammar !== 'numeral' && (drill || word.hasAudio) && (
     <Button
       variant="subtle"
-      onClick={() =>
-        run('Playing audio', () => {
-          // A verb card asks one subject, and the audio must say the same.
-          const subject = word.subject ? `&subject=${word.subject}` : ''
-          const gender = word.gender ? `&gender=${word.gender}` : ''
-          // The preposition drill picks a preposition for each card, so the audio must be told which.
-          const frame = preposition ? `&frame=${encodeURIComponent(word.frame!)}` : ''
-          return playAudio(word, drill ? `drill-audio?direction=${direction}${subject}${gender}${frame}` : 'audio')
-        })
-      }
+      onClick={() => run('Playing audio', () => playAudio(word, drill ? `drill-audio?direction=${direction}${drillQuery}` : 'audio'))}
     >
       Play
     </Button>
@@ -326,6 +332,10 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
               e.preventDefault()
               if (typed.trim()) {
                 setShown(true)
+                // Numbers and aspect pairs make no sentence.
+                if (drill && drill !== 'numeral' && drill !== 'aspect') {
+                  void run('Translating the sentence', loadDrillSentence)
+                }
               }
             }}
           >
@@ -384,6 +394,16 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
                 <Text ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
                   In this sentence: <span lang="uk">{expected}</span>
                 </Text>
+              )}
+              {drillSentence?.card === word && (
+                <Stack align="center" gap={4} maw="100%">
+                  <Text lang="uk" ta="center" ff="heading" size="xl" style={{ overflowWrap: 'anywhere' }}>
+                    {drillSentence.sentence}
+                  </Text>
+                  <Text c="dimmed" ta="center" style={{ overflowWrap: 'anywhere' }}>
+                    {drillSentence.translation}
+                  </Text>
+                </Stack>
               )}
               {playButton}
             </>
