@@ -22,6 +22,9 @@ public record DueWordsQuery(Guid OwnerId, DateTime Now, int Limit, int? GroupId,
     /// <summary>The drill that asks for the noun after a preposition.</summary>
     public bool Preposition => Direction == ReviewDirection.Preposition;
 
+    /// <summary>The drill that asks for мій, моя or моє before the noun.</summary>
+    public bool Gender => Direction == ReviewDirection.Gender;
+
     public GrammaticalCase? AdjectiveCase => AdjectiveDrill.Case(Direction);
 }
 
@@ -35,7 +38,7 @@ public interface IWordRepository
     /// a form in that tense, for the aspect drill only verbs with a partner,
     /// for the numeral drill only nouns with both plural forms it asks for,
     /// for an adjective drill only adjectives with a form in that case,
-    /// for the preposition drill only nouns with a singular form.
+    /// for the preposition drill only nouns with a singular form, for the gender drill only nouns with one gender.
     /// </summary>
     Task<IReadOnlyList<Word>> ListDueAsync(DueWordsQuery query, CancellationToken cancellationToken);
 
@@ -120,6 +123,9 @@ public interface IWordRepository
 
     Task<IReadOnlyList<AdjectiveForm>> GetAdjectiveFormsAsync(
         IReadOnlyCollection<string> lemmas, GrammaticalCase grammaticalCase, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<NounGender>> GetNounGendersAsync(
+        IReadOnlyCollection<string> lemmas, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<VerbPartner>> GetVerbPartnersAsync(
         IReadOnlyCollection<string> lemmas, CancellationToken cancellationToken);

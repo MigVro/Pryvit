@@ -392,6 +392,28 @@ public class ReviewTests(ApiFactory factory)
             (await client.GetAsync($"/words/{noun.Id}/drill-sentence?direction=verbAspect")).StatusCode);
     }
 
+    [Fact]
+    public async Task Gender_drill_asks_for_the_possessive_that_agrees_with_the_noun()
+    {
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PryvitDbContext>();
+            await db.NounGenders.ExecuteDeleteAsync();
+            db.NounGenders.Add(new() { Lemma = "книга", Gender = AdjectiveGender.Feminine });
+            await db.SaveChangesAsync();
+        }
+
+        var client = ClientForNewUser();
+        var noun = await AddAsync(client, "книга", "book");
+        await AddAsync(client, "читати", "read");
+
+        var card = Assert.Single((await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=gender"))!);
+        Assert.Equal(["моя"], card.Forms!);
+
+        Assert.Equal(new("Це моя книга.", "English: Це моя книга."),
+            await client.GetFromJsonAsync<DrillSentenceResponse>($"/words/{noun.Id}/drill-sentence?direction=gender"));
+    }
+
     private static VerbForm Verb(
         string lemma, VerbTense tense, VerbSubject subject, string form, bool isAlternative = false) =>
         new() { Lemma = lemma, Tense = tense, Subject = subject, Form = form, IsAlternative = isAlternative };

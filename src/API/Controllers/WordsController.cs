@@ -140,6 +140,14 @@ public class WordsController(
             }));
         }
 
+        if (query.Gender)
+        {
+            var genders = (await words.GetNounGendersAsync(due.Select(w => w.Ukrainian).ToList(), cancellationToken))
+                .ToLookup(n => n.Lemma, n => n.Gender, StringComparer.OrdinalIgnoreCase);
+            return Ok(responses.Where(r => Drillable(genders, r))
+                .Select(r => r with { Forms = [GenderDrill.Possessive(genders[r.Ukrainian].First())] }));
+        }
+
         if (query.Preposition)
         {
             var singulars = (await words.GetSingularNounFormsAsync(
@@ -526,7 +534,8 @@ public class WordsController(
         GrammaticalCase? governed = direction == ReviewDirection.Preposition
             ? PrepositionDrill.Frames.Where(p => p.Frame == request.Frame).Select(p => (GrammaticalCase?)p.Case).FirstOrDefault()
             : null;
-        if (grammaticalCase is null && adjectiveCase is null && governed is null && !partner
+        var gender = direction == ReviewDirection.Gender;
+        if (grammaticalCase is null && adjectiveCase is null && governed is null && !partner && !gender
             && (tense is null || request.Subject is null))
         {
             return (null, BadRequest());
@@ -544,6 +553,13 @@ public class WordsController(
         if (partner)
         {
             form = (await words.GetVerbPartnersAsync([word.Ukrainian], cancellationToken)).FirstOrDefault()?.Partner;
+        }
+        else if (gender)
+        {
+            frame = "Це";
+            noun = word.Ukrainian;
+            form = (await words.GetNounGendersAsync([word.Ukrainian], cancellationToken))
+                .Select(n => GenderDrill.Possessive(n.Gender)).FirstOrDefault();
         }
         else if (adjectiveCase is { } agreed)
         {
