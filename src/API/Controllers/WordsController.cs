@@ -148,6 +148,23 @@ public class WordsController(
                 .Select(r => r with { Forms = [GenderDrill.Possessive(genders[r.Ukrainian].First())] }));
         }
 
+        if (query.Declension)
+        {
+            var lemmas = due.Select(w => w.Ukrainian).ToList();
+            var genders = (await words.GetNounGendersAsync(lemmas, cancellationToken))
+                .ToLookup(n => n.Lemma, n => n.Gender, StringComparer.OrdinalIgnoreCase);
+            var genitives = (await words.GetNounFormsAsync(
+                    lemmas, GrammaticalCase.Genitive, GrammaticalNumber.Singular, cancellationToken))
+                .ToLookup(f => f.Lemma, f => f.Form, StringComparer.OrdinalIgnoreCase);
+            // shortcut: a noun without a group (декотрі, declined like adjectives) still takes a place among the due
+            // ones; filter in the query if someone's list holds many.
+            return Ok(responses.Where(r => Drillable(genders, r) && Drillable(genitives, r))
+                .Select(r => (Card: r, Group: DeclensionDrill.Group(
+                    r.Ukrainian, genders[r.Ukrainian].First(), genitives[r.Ukrainian].ToList())))
+                .Where(c => c.Group is not null)
+                .Select(c => c.Card with { Forms = [c.Group!] }));
+        }
+
         if (query.Preposition)
         {
             var singulars = (await words.GetSingularNounFormsAsync(

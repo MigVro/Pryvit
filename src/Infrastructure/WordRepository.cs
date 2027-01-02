@@ -57,6 +57,13 @@ public class WordRepository(PryvitDbContext db) : IWordRepository
             due = due.Where(w => db.NounGenders.Any(n => n.Lemma == w.Ukrainian));
         }
 
+        if (query.Declension)
+        {
+            due = due.Where(w => db.NounGenders.Any(n => n.Lemma == w.Ukrainian) && db.NounForms.Any(f =>
+                f.Lemma == w.Ukrainian && f.Number == GrammaticalNumber.Singular
+                && f.Case == GrammaticalCase.Genitive && !f.IsAlternative));
+        }
+
         if (query.Preposition)
         {
             due = due.Where(w => db.NounForms.Any(f => f.Lemma == w.Ukrainian && f.Number == GrammaticalNumber.Singular

@@ -25,6 +25,9 @@ public record DueWordsQuery(Guid OwnerId, DateTime Now, int Limit, int? GroupId,
     /// <summary>The drill that asks for мій, моя or моє before the noun.</summary>
     public bool Gender => Direction == ReviewDirection.Gender;
 
+    /// <summary>The drill that asks for the noun's declension group.</summary>
+    public bool Declension => Direction == ReviewDirection.Declension;
+
     public GrammaticalCase? AdjectiveCase => AdjectiveDrill.Case(Direction);
 }
 
@@ -38,7 +41,8 @@ public interface IWordRepository
     /// a form in that tense, for the aspect drill only verbs with a partner,
     /// for the numeral drill only nouns with both plural forms it asks for,
     /// for an adjective drill only adjectives with a form in that case,
-    /// for the preposition drill only nouns with a singular form, for the gender drill only nouns with one gender.
+    /// for the preposition drill only nouns with a singular form, for the gender drill only nouns with one gender,
+    /// for the declension drill only those of them with a genitive singular.
     /// </summary>
     Task<IReadOnlyList<Word>> ListDueAsync(DueWordsQuery query, CancellationToken cancellationToken);
 

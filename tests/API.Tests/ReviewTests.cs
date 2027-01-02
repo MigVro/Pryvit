@@ -414,6 +414,30 @@ public class ReviewTests(ApiFactory factory)
             await client.GetFromJsonAsync<DrillSentenceResponse>($"/words/{noun.Id}/drill-sentence?direction=gender"));
     }
 
+    [Fact]
+    public async Task Declension_drill_asks_for_the_group_of_a_noun_with_a_gender_and_a_genitive()
+    {
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PryvitDbContext>();
+            await db.NounGenders.ExecuteDeleteAsync();
+            await db.NounForms.ExecuteDeleteAsync();
+            db.NounGenders.Add(new() { Lemma = "ніч", Gender = AdjectiveGender.Feminine });
+            db.NounForms.Add(new()
+            {
+                Lemma = "ніч", Case = GrammaticalCase.Genitive, Number = GrammaticalNumber.Singular, Form = "но\u0301чі",
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var client = ClientForNewUser();
+        await AddAsync(client, "ніч", "night");
+        await AddAsync(client, "читати", "read");
+
+        var card = Assert.Single((await client.GetFromJsonAsync<List<WordResponse>>("/words/due?direction=declension"))!);
+        Assert.Equal(["III"], card.Forms!);
+    }
+
     private static VerbForm Verb(
         string lemma, VerbTense tense, VerbSubject subject, string form, bool isAlternative = false) =>
         new() { Lemma = lemma, Tense = tense, Subject = subject, Form = form, IsAlternative = isAlternative };
