@@ -796,7 +796,7 @@ export default function App() {
             </Tabs.Panel>
           </Tabs>
           <Text size="xs" c="dimmed" ta="center">
-            Stress marks, noun forms and verb forms from{' '}
+            Stress marks, word forms, noun genders and aspect partners from{' '}
             <Anchor inherit href="https://en.wiktionary.org" target="_blank" rel="noreferrer">
               Wiktionary
             </Anchor>{' '}
