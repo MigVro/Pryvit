@@ -255,7 +255,7 @@ const numberKey = 'grammarNumber'
 
 const partKey = 'grammarPart'
 
-export default function Grammar(props: Omit<Props, 'grammar' | 'plural' | 'tense' | 'adjective' | 'preposition' | 'possessive'>) {
+export default function Grammar(props: Omit<Props, 'grammar' | 'plural' | 'tense' | 'adjective' | 'preposition' | 'possessive' | 'declension'>) {
   const [part, setPart] = useState(() => localStorage.getItem(partKey) ?? 'nouns')
 
   return (

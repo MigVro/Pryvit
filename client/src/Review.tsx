@@ -27,15 +27,17 @@ export type Props = {
   preposition?: boolean
   // Drills мій, моя or моє before the noun instead.
   possessive?: boolean
+  // Drills the noun's declension group, picked from four buttons.
+  declension?: boolean
   // The drill's rule table, offered as the first hint.
   rules?: ReactNode
 }
 
 const directionKey = 'reviewDirection'
 const groupKey = 'reviewGroup'
-export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar, plural, tense, adjective, preposition, possessive, words, rules }: Props) {
+export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar, plural, tense, adjective, preposition, possessive, declension, words, rules }: Props) {
   // The case, verb and adjective drills bring their own direction, frame and accepted answers.
-  const drill = grammar ?? tense ?? adjective ?? (preposition ? 'preposition' : possessive ? 'gender' : undefined)
+  const drill = grammar ?? tense ?? adjective ?? (preposition ? 'preposition' : possessive ? 'gender' : declension ? 'declension' : undefined)
   // The ID of the only group to review; null reviews every word.
   const [group, setGroup] = useState(() => localStorage.getItem(groupKey))
   // undefined while loading; the words not yet graded in this round.
@@ -49,7 +51,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
     () =>
       (tense && `verb${tense[0].toUpperCase()}${tense.slice(1)}`) ??
       (adjective && `adjective${adjective[0].toUpperCase()}${adjective.slice(1)}`) ??
-      (preposition ? 'preposition' : possessive ? 'gender' : undefined) ??
+      (preposition ? 'preposition' : possessive ? 'gender' : declension ? 'declension' : undefined) ??
       (grammar && plural ? `plural${grammar[0].toUpperCase()}${grammar.slice(1)}` : grammar) ??
       localStorage.getItem(directionKey) ??
       'forward',
@@ -207,7 +209,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
         {groupPicker}
         {directionPicker}
         <Text ta="center">
-          Nothing to review right now. {adjective ? 'Due adjectives from your words' : grammar || preposition || possessive ? 'Due nouns from your words' : tense ? 'Due verbs from your words' : 'New and due words'} appear here.
+          Nothing to review right now. {adjective ? 'Due adjectives from your words' : grammar || preposition || possessive || declension ? 'Due nouns from your words' : tense ? 'Due verbs from your words' : 'New and due words'} appear here.
         </Text>
         <Button
           variant="default"
@@ -231,6 +233,8 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
   const gapped = drill
     ? tense === 'aspect'
       ? `${lemma} (${word.aspect}) → _____ (${word.aspect === 'perfective' ? 'imperfective' : 'perfective'})`
+      : declension
+      ? lemma
       : possessive
       ? `_____ (${lemma}).`
       : `${word.frame} _____${word.noun ? ` ${word.noun}` : ''} (${lemma}).`
@@ -266,10 +270,11 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
     setDrillSentence({ card: word, ...(await response.json()) })
   }
   // A case drill speaks its whole sentence; the word's own audio is only the dictionary form.
-  const playButton = grammar !== 'numeral' && (drill || word.hasAudio) && (
+  // A declension card has no sentence, so it plays the word.
+  const playButton = grammar !== 'numeral' && (declension ? word.hasAudio : drill || word.hasAudio) && (
     <Button
       variant="subtle"
-      onClick={() => run('Playing audio', () => playAudio(word, drill ? `drill-audio?direction=${direction}${drillQuery}` : 'audio'))}
+      onClick={() => run('Playing audio', () => playAudio(word, drill && !declension ? `drill-audio?direction=${direction}${drillQuery}` : 'audio'))}
     >
       Play
     </Button>
@@ -320,7 +325,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
           style={{ overflowWrap: 'anywhere' }}
           lang={typing && !shown ? 'en' : 'uk'}
         >
-          {typing && !shown ? word.translation : answers ? answers.join(' / ') : (word.stressed ?? word.ukrainian)}
+          {typing && !shown ? word.translation : answers ? `${declension ? `${lemma}: ` : ''}${answers.join(' / ')}` : (word.stressed ?? word.ukrainian)}
         </Text>
       )}
       {hint && (
@@ -330,7 +335,25 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
       )}
       {!typing && playButton}
       {!shown &&
-        (typing ? (
+        (declension ? (
+          <Group justify="center">
+            {['I', 'II', 'III', 'IV'].map((group) => (
+              <Button
+                key={group}
+                variant="default"
+                onClick={() => {
+                  setTyped(group)
+                  setShown(true)
+                }}
+              >
+                {group}
+              </Button>
+            ))}
+            <Button variant="subtle" disabled={hints > 0} onClick={() => setHints(1)}>
+              Hint
+            </Button>
+          </Group>
+        ) : typing ? (
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -394,7 +417,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
           {typing ? (
             <>
               <Text c={correct ? 'green' : 'red'} role="status" ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
-                {correct ? 'Correct' : `Wrong, you typed: ${typed}`}
+                {correct ? 'Correct' : `Wrong, you ${declension ? 'picked' : 'typed'}: ${typed}`}
               </Text>
               {!drill && normalize(expected) !== normalize(word.ukrainian) && (
                 <Text ta="center" maw="100%" style={{ overflowWrap: 'anywhere' }}>
