@@ -14,6 +14,8 @@ With sample words:
 
 ![A review card with its translation and example sentence](docs/review.jpg)
 
+![A noun case drill, answered, with the sentence and its translation](docs/grammar.jpg)
+
 ![The word list with groups and audio](docs/words.jpg)
 
 ## Architecture
