@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Accordion, List, SegmentedControl, Select, Stack, Text } from '@mantine/core'
 import Adjectives from './Adjectives.tsx'
+import Gender from './Gender.tsx'
 import Prepositions from './Prepositions.tsx'
 import Pronouns from './Pronouns.tsx'
 import Review, { type Props } from './Review.tsx'
@@ -254,7 +255,7 @@ const numberKey = 'grammarNumber'
 
 const partKey = 'grammarPart'
 
-export default function Grammar(props: Omit<Props, 'grammar' | 'plural' | 'tense' | 'adjective' | 'preposition'>) {
+export default function Grammar(props: Omit<Props, 'grammar' | 'plural' | 'tense' | 'adjective' | 'preposition' | 'possessive'>) {
   const [part, setPart] = useState(() => localStorage.getItem(partKey) ?? 'nouns')
 
   return (
@@ -266,6 +267,7 @@ export default function Grammar(props: Omit<Props, 'grammar' | 'plural' | 'tense
           { value: 'adjectives', label: 'Adjectives' },
           { value: 'prepositions', label: 'Prepositions' },
           { value: 'pronouns', label: 'Pronouns' },
+          { value: 'gender', label: 'Gender' },
         ]}
         value={part}
         onChange={(value) => {
@@ -277,6 +279,8 @@ export default function Grammar(props: Omit<Props, 'grammar' | 'plural' | 'tense
         <Adjectives {...props} />
       ) : part === 'pronouns' ? (
         <Pronouns {...props} />
+      ) : part === 'gender' ? (
+        <Gender {...props} />
       ) : part === 'prepositions' ? (
         <Prepositions {...props} />
       ) : (

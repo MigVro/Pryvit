@@ -25,15 +25,17 @@ export type Props = {
   adjective?: 'nominative' | 'genitive' | 'dative' | 'accusative' | 'instrumental' | 'locative'
   // Drills the noun after a preposition instead.
   preposition?: boolean
+  // Drills мій, моя or моє before the noun instead.
+  possessive?: boolean
   // The drill's rule table, offered as the first hint.
   rules?: ReactNode
 }
 
 const directionKey = 'reviewDirection'
 const groupKey = 'reviewGroup'
-export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar, plural, tense, adjective, preposition, words, rules }: Props) {
+export default function Review({ callApi, playAudio, run, hasWords, onAddWords, groups, grammar, plural, tense, adjective, preposition, possessive, words, rules }: Props) {
   // The case, verb and adjective drills bring their own direction, frame and accepted answers.
-  const drill = grammar ?? tense ?? adjective ?? (preposition ? 'preposition' : undefined)
+  const drill = grammar ?? tense ?? adjective ?? (preposition ? 'preposition' : possessive ? 'gender' : undefined)
   // The ID of the only group to review; null reviews every word.
   const [group, setGroup] = useState(() => localStorage.getItem(groupKey))
   // undefined while loading; the words not yet graded in this round.
@@ -47,7 +49,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
     () =>
       (tense && `verb${tense[0].toUpperCase()}${tense.slice(1)}`) ??
       (adjective && `adjective${adjective[0].toUpperCase()}${adjective.slice(1)}`) ??
-      (preposition ? 'preposition' : undefined) ??
+      (preposition ? 'preposition' : possessive ? 'gender' : undefined) ??
       (grammar && plural ? `plural${grammar[0].toUpperCase()}${grammar.slice(1)}` : grammar) ??
       localStorage.getItem(directionKey) ??
       'forward',
@@ -205,7 +207,7 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
         {groupPicker}
         {directionPicker}
         <Text ta="center">
-          Nothing to review right now. {adjective ? 'Due adjectives from your words' : grammar || preposition ? 'Due nouns from your words' : tense ? 'Due verbs from your words' : 'New and due words'} appear here.
+          Nothing to review right now. {adjective ? 'Due adjectives from your words' : grammar || preposition || possessive ? 'Due nouns from your words' : tense ? 'Due verbs from your words' : 'New and due words'} appear here.
         </Text>
         <Button
           variant="default"
@@ -229,6 +231,8 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
   const gapped = drill
     ? tense === 'aspect'
       ? `${lemma} (${word.aspect}) → _____ (${word.aspect === 'perfective' ? 'imperfective' : 'perfective'})`
+      : possessive
+      ? `_____ (${lemma}).`
       : `${word.frame} _____${word.noun ? ` ${word.noun}` : ''} (${lemma}).`
     : direction === 'fill' && word.sentence
       ? gap(word.sentence, form)
@@ -348,6 +352,8 @@ export default function Review({ callApi, playAudio, run, hasWords, onAddWords, 
                     ? 'Partner verb'
                     : drill === 'numeral' || preposition
                     ? 'Noun form'
+                    : possessive
+                    ? 'мій, моя or моє'
                     : adjective
                     ? 'Adjective form'
                     : drill
