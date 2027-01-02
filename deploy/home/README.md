@@ -9,7 +9,7 @@ Create an empty repository `Personal/Pryvit`.
 
 | Variable | Value |
 | --- | --- |
-| `GITEA_URL` | Gitea's address, including its subpath |
+| `SERVER_URL` | Gitea's address, including its subpath |
 | `REGISTRY` | the registry host, without `https://` |
 | `SITE_URL` | `https://<public-host>/pryvit` |
 | `PROD_ENABLED` | `true` once the server is ready; anything else only tests and builds |
