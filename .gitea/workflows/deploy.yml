@@ -1,0 +1,167 @@
+# The home server. Azure is deployed from GitHub (.github/workflows/ci.yml).
+# Needs the variables GITEA_URL, REGISTRY, SITE_URL and PROD_ENABLED: see deploy/home/README.md.
+name: Home
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  DOTNET_VERSION: "10.0.x"
+  NODE_VERSION: "24"
+  # The runner's link to api.nuget.org is slow and drops connections.
+  NUGET_ENABLE_ENHANCED_HTTP_RETRY: "true"
+  NUGET_ENHANCED_MAX_NETWORK_TRY_COUNT: "6"
+  NUGET_ENHANCED_NETWORK_RETRY_DELAY_MILLISECONDS: "3000"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      # Throwaway SQL Server that only lives during this job, so its password can be in plain sight.
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: Pryvit-CI-only-1
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Pryvit-CI-only-1 -Q 'SELECT 1'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      # actions/checkout can't reach a Gitea under a subpath, so clone by hand.
+      # The token goes in a one-off header, not a remote URL, so it isn't left in .git/config.
+      - name: Checkout
+        env:
+          GIT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git init .
+          git -c http.extraHeader="Authorization: Basic $(printf 'x-access-token:%s' "$GIT_TOKEN" | base64 -w0)" \
+            fetch --depth=1 "${{ vars.GITEA_URL }}/${{ github.repository }}.git" "${{ github.ref }}"
+          git checkout FETCH_HEAD
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Build API
+        run: dotnet build Pryvit.slnx
+
+      - name: Test API
+        run: dotnet test Pryvit.slnx --no-build
+        env:
+          # The job runs in a container, so the service is reached by its name.
+          ConnectionStrings__Pryvit: Server=sql,1433;Database=Pryvit;User Id=sa;Password=Pryvit-CI-only-1;TrustServerCertificate=True
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Lint and test client
+        working-directory: client
+        run: |
+          npm ci
+          npm run lint
+          npm test
+
+  # Builds the images on every push to main. Pushes them tagged prod-<short SHA> (the tag is the
+  # rollback) and redeploys over SSH only while the repository variable PROD_ENABLED is 'true'.
+  # Not on pull requests: the job uses the runner host's Docker socket.
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Deploys run one at a time, so an older one can't start its images after a newer one.
+    concurrency:
+      group: deploy-home
+      cancel-in-progress: false
+
+    env:
+      REGISTRY: ${{ vars.REGISTRY }}
+      SITE_URL: ${{ vars.SITE_URL }}
+
+    steps:
+      - name: Checkout
+        env:
+          GIT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git init .
+          git -c http.extraHeader="Authorization: Basic $(printf 'x-access-token:%s' "$GIT_TOKEN" | base64 -w0)" \
+            fetch --depth=1 "${{ vars.GITEA_URL }}/${{ github.repository }}.git" "${{ github.ref }}"
+          git checkout FETCH_HEAD
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Install Docker, SSH and curl clients
+        run: |
+          if ! command -v docker > /dev/null || ! command -v ssh > /dev/null || ! command -v curl > /dev/null; then
+            apt-get update && apt-get install -y --no-install-recommends docker.io openssh-client curl
+          fi
+
+      - name: Build the images
+        run: |
+          tag="prod-$(git rev-parse --short=7 HEAD)"
+          echo "IMAGE_TAG=$tag" >> "$GITHUB_ENV"
+          docker build -t "$REGISTRY/personal/pryvit-web:$tag" client
+          for app in API Worker; do
+            dotnet publish "src/$app" -c Release --os linux --arch x64 -t:PublishContainer \
+              -p:ContainerRepository="$REGISTRY/personal/pryvit-${app,,}" -p:ContainerImageTag="$tag"
+          done
+
+      - name: Push the images
+        if: vars.PROD_ENABLED == 'true'
+        env:
+          REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          printf '%s' "$REGISTRY_TOKEN" | docker login "$REGISTRY" -u "$REGISTRY_USER" --password-stdin
+          for image in web api worker; do docker push "$REGISTRY/personal/pryvit-$image:$IMAGE_TAG"; done
+
+      # --wait fails the job on an unhealthy container; there is no automatic rollback.
+      - name: Deploy to the server
+        if: vars.PROD_ENABLED == 'true'
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          SSH_OPTS="-i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
+          scp $SSH_OPTS deploy/home/docker-compose.yml "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_DIR/docker-compose.yml"
+          ssh $SSH_OPTS "$DEPLOY_USER@$DEPLOY_HOST" "cd '$DEPLOY_DIR' && export REGISTRY='$REGISTRY' IMAGE_TAG='$IMAGE_TAG' && docker compose pull && docker compose up -d --wait"
+
+      # Through Nginx, as a user would.
+      - name: Smoke check
+        if: vars.PROD_ENABLED == 'true'
+        run: |
+          status() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$1"; }
+          code="$(status "$SITE_URL/api/health")"
+          [ "$code" = "200" ] || { echo "api/health returned $code, expected 200"; exit 1; }
+          code="$(status "$SITE_URL/api/words")"
+          [ "$code" = "401" ] || { echo "api/words returned $code, expected 401"; exit 1; }
+          asset="$(curl -s --max-time 10 "$SITE_URL/" | grep -o '/pryvit/assets/[^"]*\.js' | head -n1)"
+          [ -n "$asset" ] || { echo "no script found in the client page"; exit 1; }
+          origin="$(echo "$SITE_URL" | grep -o '^https\?://[^/]*')"
+          type="$(curl -s -o /dev/null -w '%{content_type}' --max-time 10 "$origin$asset")"
+          case "$type" in *javascript*) ;; *) echo "$asset returned '$type', expected JavaScript"; exit 1 ;; esac
+          echo "Smoke check passed"
+
+      - name: Clean up
+        if: always()
+        run: |
+          rm -f ~/.ssh/deploy_key
+          docker logout "$REGISTRY" || true
