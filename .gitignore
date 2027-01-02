@@ -488,3 +488,7 @@ HANDOFF.md
 
 # Local SQL password for docker compose
 /.env
+
+# Home deployment settings and certificate
+/deploy/home/.env
+*.pem

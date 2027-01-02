@@ -1,0 +1,60 @@
+# The home copy of Pryvit. SQL Server runs elsewhere; sign-in, Translator, Speech and OpenAI stay in Azure.
+# Copy .env.example to .env next to this file. Build the api and worker images first:
+#   dotnet publish src/API --os linux --arch x64 -t:PublishContainer -p:ContainerRepository=pryvit-api
+#   dotnet publish src/Worker --os linux --arch x64 -t:PublishContainer -p:ContainerRepository=pryvit-worker
+#   docker compose -f deploy/home/docker-compose.yml up -d --build
+name: pryvit-home
+
+x-app: &app
+  restart: unless-stopped
+  depends_on: [azurite]
+  secrets: [azure-cert]
+
+x-settings: &settings
+  ConnectionStrings__Pryvit: ${SQL_CONNECTION:?}
+  # Azurite's well-known development account; it is reachable only inside this compose network.
+  Storage__Queues__connectionString: UseDevelopmentStorage=true;DevelopmentStorageProxyUri=http://azurite
+  Storage__Blobs__connectionString: UseDevelopmentStorage=true;DevelopmentStorageProxyUri=http://azurite
+  AZURE_TENANT_ID: ${AZURE_TENANT_ID:?}
+  AZURE_CLIENT_ID: ${AZURE_CLIENT_ID:?}
+  AZURE_CLIENT_CERTIFICATE_PATH: /run/secrets/azure-cert
+  Speech__Region: ${SPEECH_REGION:?}
+  Speech__ResourceId: ${SPEECH_RESOURCE_ID:?}
+  Translator__Endpoint: ${TRANSLATOR_ENDPOINT:?}
+
+services:
+  web:
+    build: ../../client
+    image: pryvit-web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:?}:80"
+
+  api:
+    <<: *app
+    image: pryvit-api
+    environment: *settings
+
+  worker:
+    <<: *app
+    image: pryvit-worker
+    environment:
+      <<: *settings
+      OpenAi__Endpoint: ${OPENAI_ENDPOINT:?}
+      OpenAi__SentenceModel: ${OPENAI_SENTENCE_MODEL:?}
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite
+    restart: unless-stopped
+    # The Azure SDKs can send API versions that Azurite does not know yet, and the account is in the path, not the host.
+    command: azurite --blobHost 0.0.0.0 --queueHost 0.0.0.0 --location /data --skipApiVersionCheck --disableProductStyleUrl
+    volumes:
+      - azurite-data:/data
+
+secrets:
+  azure-cert:
+    # PEM with the certificate and its key. The apps run as a non-root user, who must be able to read it.
+    file: ${AZURE_CERT_FILE:?}
+
+volumes:
+  azurite-data:
