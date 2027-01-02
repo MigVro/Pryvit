@@ -1,6 +1,6 @@
 # Pryvit
 
-Learn Ukrainian with flashcards: add a word, and a background worker fetches its translation, writes an example sentence and generates the audio for both.
+Learn Ukrainian with flashcards: add a word, and a background worker fetches its translation, writes an example sentence and generates the audio for both. Grammar drills then practise your own words in their inflected forms.
 
 ## Live demo
 
@@ -43,6 +43,7 @@ flowchart LR
     api -->|word ID| queue
     api -->|reads audio| blobs
     api -->|"speaks drill sentences"| speech
+    api -->|"translates drill sentences"| translator
     queue -->|"starts and feeds"| worker
     worker --> sql
     worker --> translator
@@ -60,13 +61,27 @@ Adding a word:
 
 On the Read tab you paste a Ukrainian text and tap the words you don't know; each is added with the sentence it came from, which then serves as its example.
 
-The Grammar tab teaches six noun cases (accusative, genitive, dative, instrumental, locative and vocative), singular and plural: a short lesson, then a drill that has you type the right form of a noun from your own list into a fixed sentence and hear that sentence. The nominative is drilled in the plural only.
+## Grammar drills
 
-The Verbs tab does the same for the present, past and future: you get a pronoun and an infinitive from your list, type the form and hear it. Its aspect drill gives you a verb and asks for the partner of the other aspect.
+Each drill comes with a short lesson. You type the answer (or, for declension groups, pick it), and can ask for hints: first the rule table, then the answer letter by letter (the declension drill has only the table; the aspect drill has no hints).
+
+| Drill | You give | Example |
+| --- | --- | --- |
+| Noun cases, singular and plural | the noun in the case a sentence calls for | книга → книгу |
+| Numbers | the noun after a number | 5 книг |
+| Adjectives | the adjective agreeing with its noun, in six cases | нову книгу |
+| Prepositions | the noun in the case its preposition takes | без книги |
+| Pronouns | the personal pronoun after a frame | без нього |
+| Gender | мій, моя or моє | моя книга |
+| Declension | the noun's declension group, I to IV | ніч: III |
+| Verbs | the present, past or future form for a pronoun | ти читаєш |
+| Aspect | the partner verb of the other aspect | читати → прочитати |
+
+The words come from your own list; only the pronoun drill has a fixed set and tracks no progress. Where a drill makes a sentence, you can hear it and read its English translation after answering. The API builds that sentence itself, so a client can't have arbitrary text spoken or translated.
 
 You can import and export words as CSV (`ukrainian,translation,groups`, with `;` between groups). The worker adds imported words a few at a time, to stay within the free tiers.
 
-Reviews use Leitner spaced repetition: a known word comes back after 1, 2, 4, 8, 16 and then 32 days. You can review in four ways, and each word keeps its own progress in each:
+Reviews use Leitner spaced repetition: a known word comes back after 1, 2, 4, 8, 16 and then 32 days. Words can be reviewed in four ways, and each word keeps its own progress in each (and in each grammar drill that tracks it):
 
 - **UK → EN:** see the Ukrainian, recall the meaning.
 - **EN → UK:** see the English, type the Ukrainian.
@@ -92,7 +107,7 @@ Known limit: if queueing a new word fails, the word is saved but gets no transla
 
 ## Data
 
-Stress marks, noun forms and verb forms come from [Wiktionary](https://en.wiktionary.org) through the [kaikki.org](https://kaikki.org) extract, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The scripts in [`scripts`](scripts) build and load them, so a fresh local database has none.
+Stress marks, noun, verb and adjective forms, noun genders and aspect partners come from [Wiktionary](https://en.wiktionary.org) through the [kaikki.org](https://kaikki.org) extract, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The scripts in [`scripts`](scripts) build and load them, so a fresh local database has none.
 
 ## Run locally
 
@@ -115,4 +130,4 @@ The API health check is at `http://localhost:5123/health`.
 
 `dotnet test Pryvit.slnx` uses the same server, and empties only the `Pryvit_Test` database.
 
-The worker is not part of this setup (it needs Azure Translator, Speech and OpenAI), so new words stay untranslated.
+The worker is not part of this setup (it needs Azure Translator, Speech and OpenAI), so new words stay untranslated. Drill audio and sentence translations need Azure too.
